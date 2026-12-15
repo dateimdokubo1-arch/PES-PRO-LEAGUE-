@@ -434,6 +434,7 @@ ${isL?`<div class="chips tabs">${[["league","League"],["cup","League cup"],...(!
 ${c.format==="groups"?c.groups.map((g,i)=>`<h2>Group ${"ABCD"[i]}</h2>${tableHTML(c,g,c.matches.filter(m=>m.group===i))}${tableTools("group:"+i)}<details ${c.ko?"":"open"}><summary>Group ${"ABCD"[i]} fixtures</summary>${fixtures(c,c.matches.filter(m=>m.group===i))}</details>`).join("")+(c.ko?(stale?`<p class="warn">Group results changed after the knockout draw. <button class="btn" data-act="startKo">Redraw knockout</button></p>`:""):`<p><button class="btn primary" data-act="startKo" ${done?"":"disabled"}>Start knockout</button> <small>Top 2 in each group go through once every group match has a score.</small></p>`):""}
 ${isL?"":rounds}
 ${isL?"":partRecords(c,"all")}
+${isL?seasonTotals(c):""}
 <p class="count">League order: points, goal difference, goals scored, then name.</p>${delBtn("delComp",c.id,"Delete competition")}`}
 
 /* match sheet */
@@ -607,12 +608,16 @@ function parts(c){const all=playedResults(c);if(c.format!=="league")return[{k:"a
   return out}
 const superWinner=c=>{const m=superMatch(c),r=m?.res;return r?(r.hs>r.as||(r.hs===r.as&&r.hp>r.ap)?c.sc.h:c.sc.a):null};
 function winnerOf(c,p){if(p.k==="pre")return null;if(p.k==="super")return superWinner(c);if(p.k==="league")return p.over&&c.teams.length?table(c,c.teams,c.matches)[0].id:null;return bracket(c).champion}
-function tally(ms,assists){const o={};ms.forEach(m=>(m.res.sc||[]).forEach(g=>{const n=assists?g.a:g.n;if(n){const k=g.t+"|"+n;(o[k]??={n,t:g.t,k:assists?g.ak:g.k,c:0}).c++}}));return Object.values(o).sort((a,b)=>b.c-a.c||a.n.localeCompare(b.n))}
+function tally(ms,assists){const o={};ms.forEach(m=>(m.res.sc||[]).forEach(g=>{const n=assists?g.a:g.n;if(n){const pk=assists?g.ak:g.k,id=pk||g.t+"|"+n,x=o[id]??={n,t:g.t,k:pk,c:0};x.c++;x.t=g.t}}));return Object.values(o).sort((a,b)=>b.c-a.c||a.n.localeCompare(b.n))}
 function scoreBoard(list,empty){return list.length?`<ol class="scorers">${list.slice(0,10).map(x=>{const k=x.k||S.teams[x.t]?.squad.filter(p=>p.n===x.n).map(pkey)[0]||"";return`<li><span>${badge(S.teams[x.t],"sm")} <button class="pname" data-act="profile" data-id="${esc(k)}">${esc(x.n)}</button></span><span>${x.c}</span></li>`}).join("")}</ol>`:`<p class="empty-note">${empty}</p>`}
 function partRecords(c,key){const p=parts(c).find(x=>x.k===key);if(!p)return"";
   return`<h2>${esc(c.name)} · ${p.name} records</h2><h3>Top scorers</h3>${scoreBoard(tally(p.ms),"No goal scorers recorded in this competition yet.")}<h3>Top assists</h3>${scoreBoard(tally(p.ms,true),"No assists recorded in this competition yet.")}<h3>MVP (player ratings)</h3>${ratingBoard(p.ms)}`}
+/* one running total for a league season: every competition except the pre-season friendlies */
+function seasonTotals(c){const ms=playedResults(c);return`<section id="season-total"><h2>${esc(c.name)} · All competitions</h2><p class="count">League, league cup and super cup added together. Pre-season friendlies aren't counted.</p><h3>Highest goal scorers</h3>${scoreBoard(tally(ms),"No goal scorers recorded this season yet.")}<h3>Highest assist providers</h3>${scoreBoard(tally(ms,true),"No assists recorded this season yet.")}</section>`}
+function totalCard(c){const ms=playedResults(c),top=a=>{const l=tally(ms,a),max=l[0]?.c;return max?l.filter(x=>x.c===max).map(x=>esc(x.n)).join(", ")+" ("+max+")":"None yet"};
+  return`<button class="card record" data-act="openRec" data-id="${c.id}:total"><span><b>${esc(c.name)} · All competitions</b><small>${ms.length} ${ms.length===1?"match":"matches"}, friendlies not counted</small><dl><dt>Top scorer</dt><dd>${top(false)}</dd><dt>Top assists</dt><dd>${top(true)}</dd></dl></span></button>`}
 function record(c){const day=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
-  return parts(c).map(p=>{const g=tally(p.ms)[0],a=tally(p.ms,true)[0],best=ratingList(p.ms)[0],w=winnerOf(c,p),end=Math.max(0,...p.ms.map(m=>m.res.at||0)),row=(t,v)=>`<dt>${t}</dt><dd>${v}</dd>`,who=x=>x?esc(x.n)+" ("+x.c+")":"None yet";
+  return(c.format==="league"?totalCard(c):"")+parts(c).map(p=>{const g=tally(p.ms)[0],a=tally(p.ms,true)[0],best=ratingList(p.ms)[0],w=winnerOf(c,p),end=Math.max(0,...p.ms.map(m=>m.res.at||0)),row=(t,v)=>`<dt>${t}</dt><dd>${v}</dd>`,who=x=>x?esc(x.n)+" ("+x.c+")":"None yet";
     return`<button class="card record" data-act="openRec" data-id="${c.id}:${p.k}"><span><b>${esc(c.name)} · ${p.name}</b><small>${p.ms.length} ${p.ms.length===1?"match":"matches"} played · started ${day(c.made)}${p.over&&end?" · finished "+day(end):""}</small>
   <dl>${p.k==="pre"?"":row("Winner",w&&S.teams[w]?esc(S.teams[w].name):"Not decided")}${row("Top scorer",who(g))}${row("Top assists",who(a))}${row("MVP",best?esc(best.n)+" ("+best.avg.toFixed(1)+")":"None yet")}</dl></span></button>`}).join("")}
 
@@ -899,7 +904,7 @@ const acts={
     openComp=createComp(setup.name.trim()||(lg?"My league":"My tournament"),lg?"league":ng?"groups":"knockout",lg?+setup.legs:1,ids,ng);
     if(lg){const c=S.comps[openComp];Object.assign(c,{w1:setup.w1,w2:setup.w2,start:setup.w1,sc});if(setup.cup!=="no")makeCup(c,+setup.cup);if(+setup.pre)c.pre=preDraw(c.teams,+setup.pre);persist(c.id)}setup=null;picked.clear();render();scrollTo(0,0)},
   openTeam:id=>{openTeam=id;filter={q:"",pos:"",nat:"",club:""};render();scrollTo(0,0)},backTeams:()=>{openTeam=null;render()},
-  openRec:id=>{const[cid,k]=id.split(":");seg=k==="cup"||k==="pre"?k:"league";openComp=cid;view="cups";history.replaceState(null,"","#cups");render();scrollTo(0,0)},
+  openRec:id=>{const[cid,k]=id.split(":");seg=k==="cup"||k==="pre"?k:"league";openComp=cid;view="cups";history.replaceState(null,"","#cups");render();scrollTo(0,0);if(k==="total")$("#season-total")?.scrollIntoView()},
   addPre:()=>{const c=S.comps[openComp],h=$("#pre-h").value,a=$("#pre-a").value;if(!h||!a||h===a)return toast("Choose two different teams");const last=nextPreDay(c)-1,busy=(c.pre||[]).some(m=>m.r===last&&[m.h,m.a].some(t=>t===h||t===a));(c.pre??=[]).push({id:"p_"+uid(),r:last<0?0:busy?last+1:last,h,a});persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Game added")},
   drawPre:()=>{const c=S.comps[openComp];(c.pre??=[]).push(...preDraw(shuffle(c.teams),+$("#pre-n").value,nextPreDay(c)));persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Pre-season games drawn")},
   delPre:id=>{const c=S.comps[openComp];dropShots(c,[id]);delete c.res[id];c.pre=c.pre.filter(m=>m.id!==id);persist(c.id);const y=scrollY;render();scrollTo(0,y)},

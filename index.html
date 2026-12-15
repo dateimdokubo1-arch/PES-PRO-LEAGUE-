@@ -597,14 +597,14 @@ function ratingList(ms){const R={};ms.forEach(m=>(m.res.rt||[]).forEach(x=>{cons
 function ratingBoard(ms){const top=ratingList(ms).slice(0,10);return top.length?`<ol class="scorers">${top.map(r=>`<li><span>${badge(S.teams[r.t],"sm")} <button class="pname" data-act="profile" data-id="${esc(r.k)}">${esc(r.n)}</button> <small>${r.c} ${r.c===1?"match":"matches"}</small></span><span class="rate">${r.avg.toFixed(1)}</span></li>`).join("")}</ol>`:`<p class="empty-note">Add player ratings when you enter a match score.</p>`}
 function ratingInputs(m,r){return`<details class="ratings"><summary>Player ratings (1 to 10, leave blank if they didn't play)</summary><div class="entry">${["h","a"].map(k=>{const t=S.teams[m[k]],old=(r.rt||[]).filter(x=>x.t===m[k]),ps=t.squad.map(p=>({k:pkey(p),n:p.n}));old.forEach(x=>{if(!ps.some(p=>p.k===x.k))ps.push({k:x.k,n:x.n})});
   return`<div><b>${esc(t.name)}</b>${ps.map((p,i)=>`<label class="rrow">${esc(p.n)}<input type="number" min="1" max="10" step="0.1" inputmode="decimal" id="rt-${k}-${i}" data-rt="${esc(p.k)}" data-name="${esc(p.n)}" data-team="${m[k]}" value="${old.find(x=>x.k===p.k)?.v??""}"></label>`).join("")||"<small>No players in this squad</small>"}</div>`}).join("")}</div></details>`}
-function isDone(c){const all=c.matches.every(m=>c.res[m.id]);return c.format==="league"?all&&(!c.cup||!!bracket(c).champion):!!bracket(c).champion}
+function isDone(c){if(c.ended)return true;const all=c.matches.every(m=>c.res[m.id]);return c.format==="league"?all&&(!c.cup||!!bracket(c).champion):!!bracket(c).champion}
 const preResults=c=>(c.pre||[]).filter(m=>c.res[m.id]).map(m=>({...m,res:c.res[m.id]}));
 /* each competition in a season keeps its own scorers, assists and MVP */
 function parts(c){const all=playedResults(c);if(c.format!=="league")return[{k:"all",name:kind(c),ms:all,over:isDone(c)}];
   const cup=new Set((c.cm||[]).map(m=>m.id)),isCup=m=>cup.has(m.id)||(m.ko&&m.id!=="super");
-  const out=[{k:"league",name:"League",ms:all.filter(m=>!isCup(m)&&m.id!=="super"),over:c.matches.every(m=>c.res[m.id])}];
-  if(c.cup)out.push({k:"cup",name:"League Cup",ms:all.filter(isCup),over:!!bracket(c).champion});
-  if(c.sc)out.push({k:"super",name:"Super Cup",ms:all.filter(m=>m.id==="super"),over:!!superMatch(c)?.res});
+  const out=[{k:"league",name:"League",ms:all.filter(m=>!isCup(m)&&m.id!=="super"),over:!!c.ended||c.matches.every(m=>c.res[m.id])}];
+  if(c.cup)out.push({k:"cup",name:"League Cup",ms:all.filter(isCup),over:!!c.ended||!!bracket(c).champion});
+  if(c.sc)out.push({k:"super",name:"Super Cup",ms:all.filter(m=>m.id==="super"),over:!!c.ended||!!superMatch(c)?.res});
   if(c.pre?.length){const ms=preResults(c);out.push({k:"pre",name:"Pre-season",ms,over:ms.length===c.pre.length})}
   return out}
 const superWinner=c=>{const m=superMatch(c),r=m?.res;return r?(r.hs>r.as||(r.hs===r.as&&r.hp>r.ap)?c.sc.h:c.sc.a):null};
@@ -616,19 +616,25 @@ function partRecords(c,key){const p=parts(c).find(x=>x.k===key);if(!p)return"";
 /* one running total for a league season: every competition except the pre-season friendlies */
 function seasonTotals(c){const ms=playedResults(c);return`<section id="season-total"><h2>${esc(c.name)} · All competitions</h2><p class="count">League, league cup and super cup added together. Pre-season friendlies aren't counted.</p>${ballonRace(c)}<h3>Highest goal scorers</h3>${scoreBoard(tally(ms),"No goal scorers recorded this season yet.")}<h3>Highest assist providers</h3>${scoreBoard(tally(ms,true),"No assists recorded this season yet.")}</section>`}
 function totalCard(c){const ms=playedResults(c),top=a=>{const l=tally(ms,a),max=l[0]?.c;return max?l.filter(x=>x.c===max).map(x=>esc(x.n)).join(", ")+" ("+max+")":"None yet"};
-  return`<button class="card record" data-act="openRec" data-id="${c.id}:total"><span><b>${esc(c.name)} · All competitions</b><small>${ms.length} ${ms.length===1?"match":"matches"}, friendlies not counted</small><dl><dt>Ballon d'Or${seasonOver(c)?"":" leader"}</dt><dd>${ballonTop(c).map(x=>esc(x.n)).join(", ")||"None yet"}</dd><dt>Top scorer</dt><dd>${top(false)}</dd><dt>Top assists</dt><dd>${top(true)}</dd></dl></span></button>`}
+  return`<button class="card record" data-act="openRec" data-id="${c.id}:total"><span><b>${esc(c.name)} · All competitions</b><small>${ms.length} ${ms.length===1?"match":"matches"}, friendlies not counted</small><dl><dt>Ballon d'Or</dt><dd>${c.ended?ballonTop(c).map(x=>esc(x.n)).join(", ")||"None":"At season end"}</dd><dt>Top scorer</dt><dd>${top(false)}</dd><dt>Top assists</dt><dd>${top(true)}</dd></dl></span></button>`}
 /* Ballon d'Or: one player's season in every competition except friendlies.
    4 points a goal, 3 an assist, and each match rating adds or takes away its distance from 6. */
 function ballonList(c){const R={},get=(k,n,t)=>{const x=R[k]??={k,n,t,g:0,a:0,sum:0,c:0};x.t=t;return x},key=(t,n,k)=>k||S.teams[t]?.squad.filter(p=>p.n===n).map(pkey)[0]||t+"|"+n;
   playedResults(c).forEach(m=>{(m.res.sc||[]).forEach(g=>{get(key(g.t,g.n,g.k),g.n,g.t).g++;if(g.a)get(key(g.t,g.a,g.ak),g.a,g.t).a++});(m.res.rt||[]).forEach(r=>{const x=get(r.k,r.n,r.t);x.sum+=r.v;x.c++})});
   return Object.values(R).map(x=>({...x,avg:x.c?x.sum/x.c:0,pts:Math.round((4*x.g+3*x.a+x.sum-6*x.c)*10)/10})).filter(x=>x.pts>0).sort((a,b)=>b.pts-a.pts||b.g-a.g||b.a-a.a||b.avg-a.avg||a.n.localeCompare(b.n))}
 /* players share the award only if points, goals, assists and rating are all level */
-const ballonTop=c=>{const l=ballonList(c),f=l[0];return f?l.filter(x=>x.pts===f.pts&&x.g===f.g&&x.a===f.a&&x.avg.toFixed(2)===f.avg.toFixed(2)):[]};
-const seasonOver=c=>parts(c).filter(p=>p.k!=="pre").every(p=>p.over);
+const ballonTop=c=>{if(!c.ended)return[];const l=ballonList(c),f=l[0];return f?l.filter(x=>x.pts===f.pts&&x.g===f.g&&x.a===f.a&&x.avg.toFixed(2)===f.avg.toFixed(2)):[]};
+const seasonOver=c=>!!c.ended;
 const ballonPart=c=>({k:"ballon",name:"Ballon d'Or",ms:playedResults(c),over:seasonOver(c)});
 const figures=x=>`${x.pts} points, ${x.g} ${x.g===1?"goal":"goals"}, ${x.a} ${x.a===1?"assist":"assists"}${x.c?", rating "+x.avg.toFixed(1):""}`;
 const BALLON_HOW="Named automatically from league, league cup and super cup matches: 4 points a goal, 3 an assist, and each match rating adds or takes away its difference from 6. Friendlies don't count.";
-function ballonRace(c){const l=ballonList(c).slice(0,10);return`<h3>Ballon d'Or ${seasonOver(c)?"final standings":"race"}</h3><p class="count">${BALLON_HOW}</p>${l.length?`<ol class="scorers">${l.map(x=>`<li><span>${badge(S.teams[x.t],"sm")} <button class="pname" data-act="profile" data-id="${esc(x.k)}">${esc(x.n)}</button> <small>${x.g} G, ${x.a} A${x.c?", "+x.avg.toFixed(1):""}</small></span><span class="rate">${x.pts}</span></li>`).join("")}</ol>`:`<p class="empty-note">Add scorers, assists or ratings to start the race.</p>`}`}
+function ballonRace(c){if(!c.ended)return`<h3>Ballon d'Or</h3><p class="count">The winner is named when the organiser declares the season ended. ${BALLON_HOW}</p>`;const l=ballonList(c).slice(0,10);return`<h3>Ballon d'Or final standings</h3><p class="count">${BALLON_HOW}</p>${l.length?`<ol class="scorers">${l.map(x=>`<li><span>${badge(S.teams[x.t],"sm")} <button class="pname" data-act="profile" data-id="${esc(x.k)}">${esc(x.n)}</button> <small>${x.g} G, ${x.a} A${x.c?", "+x.avg.toFixed(1):""}</small></span><span class="rate">${x.pts}</span></li>`).join("")}</ol>`:`<p class="empty-note">No scorers, assists or ratings were recorded this season.</p>`}`}
+/* the season's closing report; worked out from the scores, so later corrections show up in it */
+function seasonReport(c){if(!c.ended)return"";const ms=playedResults(c),team=i=>i&&S.teams[i]?esc(S.teams[i].name):"Not decided",lead=a=>{const l=tally(ms,a),max=l[0]?.c;return max?l.filter(x=>x.c===max).map(x=>esc(x.n)).join(", ")+" ("+max+")":"None recorded"},w=ballonTop(c),row=(t,v)=>`<dt>${t}</dt><dd>${v}</dd>`;
+  return`<article class="panel post record"><small>${niceDate(c.ended)}</small><h3>${esc(c.name)} has ended</h3><dl>${row("Ballon d'Or",w.length?w.map(x=>esc(x.n)).join(", "):"None")}${parts(c).filter(p=>p.k!=="pre").map(p=>row(p.name+" winner",team(winnerOf(c,p)))).join("")}${row("Top scorer",lead(false))}${row("Top assists",lead(true))}</dl></article>`}
+function seasonEnd(c){if(c.format!=="league")return"";if(c.ended)return`<p class="period">Season declared ended on ${niceDate(c.ended)}.</p>${ro?"":`<p><button class="btn" data-act="reopenSeason" data-confirm="Tap again to reopen">Reopen season</button></p>`}`;
+  if(ro)return"";const left=[...c.matches,...(c.cm||[])].filter(m=>!c.res[m.id]).length+bracket(c).flat().filter(m=>!m.bye&&!m.res).length+(c.sc&&!superMatch(c).res?1:0);
+  return`<p><button class="btn primary" data-act="endSeason" data-confirm="Tap again to end the season">Declare season ended</button></p><p class="count">${left?`${left} ${left===1?"match has":"matches have"} no score yet. `:""}This names the Ballon d'Or winner, finalises the awards and publishes the season report in News.</p>`}
 function ballonBanner(c){const w=c.format==="league"&&seasonOver(c)?ballonTop(c):[];return w.length?`<div class="champ">${trophy("ballon")}<span><small>Ballon d'Or winner</small><b>${w.map(x=>esc(x.n)).join(", ")}</b></span></div>`:""}
 function record(c){const day=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
   return(c.format==="league"?totalCard(c):"")+parts(c).map(p=>{const g=tally(p.ms)[0],a=tally(p.ms,true)[0],best=ratingList(p.ms)[0],w=winnerOf(c,p),end=Math.max(0,...p.ms.map(m=>m.res.at||0)),row=(t,v)=>`<dt>${t}</dt><dd>${v}</dd>`,who=x=>x?esc(x.n)+" ("+x.c+")":"None yet";
@@ -662,13 +668,13 @@ function awardsOf(c,p){const br=bracket(c),team=i=>i&&S.teams[i]?esc(S.teams[i].
 const PERSONAL=["ballon","boot","assist","player"];
 /* a sponsor's scorer, assist and player gifts belong to the league (or the whole tournament) */
 const sponsorsFor=(c,p,k)=>k!=="ballon"&&PERSONAL.includes(k)&&p.k!=="league"&&p.k!=="all"?[]:(c.sponsors||[]).filter(s=>s.award===AWARD_FOR[k]);
-const ballonGroup=c=>c.format!=="league"?"":`<h3>${esc(c.name)} · Ballon d'Or</h3>${awardGrid(c,ballonPart(c))}<p class="count">${BALLON_HOW}</p><p><button class="btn" data-act="imgAwards" data-id="${c.id}:ballon">Save Ballon d'Or as image</button></p>`;
+const ballonGroup=c=>c.format!=="league"?"":`<h3>${esc(c.name)} · Ballon d'Or</h3>${awardGrid(c,ballonPart(c))}<p class="count">${BALLON_HOW}</p>${c.ended?`<p><button class="btn" data-act="imgAwards" data-id="${c.id}:ballon">Save Ballon d'Or as image</button></p>`:""}`;
 const awardGroups=c=>ballonGroup(c)+parts(c).filter(p=>p.k!=="pre").map(p=>`<h3>${esc(c.name)} · ${p.name}</h3>${awardGrid(c,p)}<p><button class="btn" data-act="imgAwards" data-id="${c.id}:${p.k}">Save ${p.name} awards as image</button></p>`).join("");
 function awardGrid(c,p){const list=c?awardsOf(c,p):Object.keys(ART).map(k=>[k,""]);
   return`<ul class="awards">${list.map(([k,w])=>{const sp=(c?sponsorsFor(c,p,k):[]).map(s=>esc(s.name)+(s.gift?" ("+esc(s.gift)+")":""));
     /* scorer and rating awards are only final when that competition is over */
     const lead=w&&!p.over&&PERSONAL.includes(k)?"Leading: ":"";
-    return`<li>${trophy(k)}<b>${AWARD_NAME[k]}</b><span>${w?lead+w:c?"To be won":""}</span>${sp.length?`<small>Sponsored by ${sp.join(", ")}</small>`:""}</li>`}).join("")}</ul>`}
+    return`<li>${trophy(k)}<b>${AWARD_NAME[k]}</b><span>${w?lead+w:c?k==="ballon"&&!c.ended?"Decided when the season ends":"To be won":""}</span>${sp.length?`<small>Sponsored by ${sp.join(", ")}</small>`:""}</li>`}).join("")}</ul>`}
 function awardsPage(){const cs=Object.values(S.comps).sort((a,b)=>b.made-a.made);
   return`<h1>Awards</h1>${cs.length?cs.map(c=>`<h2>${esc(c.name)}</h2>${awardGroups(c)}`).join(""):`<p>These are the trophies and awards to be won. Winners appear here once a league or tournament is played.</p>${awardGrid(null)}`}<p><a href="#rules">See the prize share in the rules</a></p>`}
 
@@ -702,7 +708,7 @@ function cupQualifiers(c){const n=cupQ(c),T=c.lc.groups.map((g,i)=>table(c,g,c.c
   if(G>1)for(let i=0;i<k.length;i+=2)if(k[i+1]&&grp[k[i]]===grp[k[i+1]])for(let j=0;j<k.length;j+=2)if(j!==i&&k[j+1]&&grp[k[j+1]]!==grp[k[i]]&&grp[k[i+1]]!==grp[k[j]]){[k[i+1],k[j+1]]=[k[j+1],k[i+1]];break}
   return k}
 const cupDone=c=>c.lc&&c.cm.every(m=>c.res[m.id]);
-function prevSeason(not){return Object.values(S.comps).filter(c=>c.format==="league"&&c.id!==not&&c.matches.every(m=>c.res[m.id])&&(!c.cup||bracket(c).champion)).sort((a,b)=>b.made-a.made)[0]}
+function prevSeason(not){return Object.values(S.comps).filter(c=>c.format==="league"&&c.id!==not&&(c.ended||c.matches.every(m=>c.res[m.id])&&(!c.cup||bracket(c).champion))).sort((a,b)=>b.made-a.made)[0]}
 function autoSuper(not){const p=prevSeason(not);if(!p)return null;const t=table(p,p.teams,p.matches).map(x=>x.id),h=t[0];let a=bracket(p).champion;if(!a||a===h)a=t[1];return S.teams[h]&&S.teams[a]?{h,a}:null}
 const superMatch=c=>c.sc&&{id:"super",h:c.sc.h,a:c.sc.a,ko:true,res:c.res.super&&c.res.super.h===c.sc.h&&c.res.super.a===c.sc.a?c.res.super:null};
 function superSection(c){const m=superMatch(c),ts=Object.values(S.teams),opts=sel=>ts.map(t=>`<option value="${t.id}" ${t.id===sel?"selected":""}>${esc(t.name)}</option>`).join("");
@@ -751,7 +757,7 @@ function dayHead(c,k,label){const d=c.dates?.[k];return`<div class="day-head"><h
 const tableTools=id=>`<p><button class="btn" data-act="imgTable" data-id="${id}">Save table as image</button></p>`;
 const periodText=c=>c.start||c.end?`${c.start?niceDate(c.start):"Start date to be announced"} to ${c.end?niceDate(c.end):"end date to be announced"}`:"";
 function seasonPanel(c){const isL=c.format==="league",line=periodText(c),days=matchDays(c),dated=days.filter(d=>c.dates?.[d.k]).length;
-  const head=`<div class="title-row"><h3>Season period</h3><button class="btn" data-act="openNews" data-id="${c.id}">Season news</button></div><p class="period">${line||"The dates haven't been announced yet."}</p>`;
+  const head=`<div class="title-row"><h3>Season period</h3><button class="btn" data-act="openNews" data-id="${c.id}">Season news</button></div><p class="period">${line||"The dates haven't been announced yet."}</p>${seasonEnd(c)}`;
   if(ro)return`<section class="panel">${head}</section>`;
   const f=(attr,id,l,v)=>`<label>${l}<input type="date" id="${id}" ${attr} value="${v||""}"></label>`;
   return`<section class="panel">${head}<div class="filters">${f('data-season="start"',"s-start","Season starts",c.start)}${f('data-season="end"',"s-end","Season ends",c.end)}${isL?f('data-wdate="w1"',"w1","Transfer window: first day",c.w1)+f('data-wdate="w2"',"w2","Transfer window: mid-season",c.w2):""}</div>
@@ -790,7 +796,7 @@ function newsPage(){const cs=Object.values(S.comps).sort((a,b)=>b.made-a.made);
   const form=ro?"":`<details class="panel"><summary>Post an update</summary><form data-form="news"><label>Date<input type="date" id="n-date" value="${today()}" required></label><label>Headline<input id="n-title" maxlength="100" required></label><label>Details<textarea id="n-text" rows="4" maxlength="2000"></textarea></label><label>Picture, such as a result screenshot (optional)<input type="file" id="n-img" accept="image/*"></label><button class="btn primary">Post update</button></form></details>`;
   return`<h1>News</h1><div class="chips">${cs.map(x=>`<button class="btn ${x.id===c.id?"primary":""}" data-act="newsFor" data-id="${x.id}">${esc(x.name)}</button>`).join("")}</div>
 <section class="panel"><h2>${esc(c.name)}</h2>${periodText(c)?`<p class="period">${periodText(c)}</p>`:""}<p>${played.length} ${played.length===1?"match":"matches"} played, ${goals} ${goals===1?"goal":"goals"}.${lead?" "+lead+".":""}${isL&&seasonOver(c)&&ballonTop(c).length?" Ballon d'Or: "+ballonTop(c).map(x=>esc(x.n)).join(", ")+".":""}</p><button class="btn" data-act="openSeason" data-id="${c.id}">Fixtures, tables and awards</button></section>
-<h2>Announcements</h2>${form}${posts.length?posts.map(([id,p])=>`<article class="panel post"><small>${niceDate(p.date)}</small><h3>${esc(p.title)}</h3>${p.text?`<p class="pre">${esc(p.text)}</p>`:""}${p.img?`<img src="${esc(p.img)}" alt="Picture for ${esc(p.title)}">`:""}${ro?"":delBtn("delNews",id,"Delete")}</article>`).join(""):`<p class="empty-note">No announcements for this season yet.</p>`}
+<h2>Announcements</h2>${form}${seasonReport(c)}${posts.length?posts.map(([id,p])=>`<article class="panel post"><small>${niceDate(p.date)}</small><h3>${esc(p.title)}</h3>${p.text?`<p class="pre">${esc(p.text)}</p>`:""}${p.img?`<img src="${esc(p.img)}" alt="Picture for ${esc(p.title)}">`:""}${ro?"":delBtn("delNews",id,"Delete")}</article>`).join(""):c.ended?"":`<p class="empty-note">No announcements for this season yet.</p>`}
 ${resultsBlock(c,days)}
 ${isL?`<h2>Transfer updates</h2>${moves.length?[...moves].reverse().map(moveLine).join(""):`<p class="empty-note">No completed transfers this season.</p>`}<h2>Table</h2>${tableHTML(c,c.teams,c.matches)}${tableTools("main")}`:""}`}
 /* news pictures are shrunk before saving so pages stay quick */
@@ -921,6 +927,8 @@ const acts={
     if(lg){const c=S.comps[openComp];Object.assign(c,{w1:setup.w1,w2:setup.w2,start:setup.w1,sc});if(setup.cup!=="no")makeCup(c,+setup.cup);if(+setup.pre)c.pre=preDraw(c.teams,+setup.pre);persist(c.id)}setup=null;picked.clear();render();scrollTo(0,0)},
   openTeam:id=>{openTeam=id;filter={q:"",pos:"",nat:"",club:""};render();scrollTo(0,0)},backTeams:()=>{openTeam=null;render()},
   openRec:id=>{const[cid,k]=id.split(":");seg=k==="cup"||k==="pre"?k:"league";openComp=cid;view="cups";history.replaceState(null,"","#cups");render();scrollTo(0,0);if(k==="total")$("#season-total")?.scrollIntoView()},
+  endSeason:()=>{const c=S.comps[openComp];c.ended=today();persist(c.id);render();scrollTo(0,0);toast("Season ended. The Ballon d'Or and season report are published.")},
+  reopenSeason:()=>{const c=S.comps[openComp];delete c.ended;persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Season reopened")},
   addPre:()=>{const c=S.comps[openComp],h=$("#pre-h").value,a=$("#pre-a").value;if(!h||!a||h===a)return toast("Choose two different teams");const last=nextPreDay(c)-1,busy=(c.pre||[]).some(m=>m.r===last&&[m.h,m.a].some(t=>t===h||t===a));(c.pre??=[]).push({id:"p_"+uid(),r:last<0?0:busy?last+1:last,h,a});persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Game added")},
   drawPre:()=>{const c=S.comps[openComp];(c.pre??=[]).push(...preDraw(shuffle(c.teams),+$("#pre-n").value,nextPreDay(c)));persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Pre-season games drawn")},
   delPre:id=>{const c=S.comps[openComp];dropShots(c,[id]);delete c.res[id];c.pre=c.pre.filter(m=>m.id!==id);persist(c.id);const y=scrollY;render();scrollTo(0,y)},

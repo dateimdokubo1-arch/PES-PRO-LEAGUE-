@@ -65,7 +65,7 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);bord
 .record{align-items:start}.record dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0;font-size:14px}.record dt{color:var(--muted)}.record dd{margin:0;font-weight:600}
 .contacts input{min-width:140px}
 .followbtn{margin-left:auto;background:var(--flood);border-color:var(--flood);color:#081a30}
-.plist li.taken{background:color-mix(in srgb,var(--flood) 22%,transparent)}.ltags{display:flex;justify-content:flex-start;align-items:flex-start;gap:4px;flex-wrap:wrap}.ltag{align-self:flex-start;width:auto;display:inline-block;font:700 11px var(--body);padding:2px 7px;border-radius:99px;background:var(--accent);color:#fff;text-transform:uppercase;letter-spacing:.04em}.ltag.ls{background:#2b7a78}.ltag.ll{background:#8a5a00}.lchk{display:flex;font-size:12px;gap:4px;white-space:nowrap}.regtag{font:600 12px var(--body);color:var(--accent);font-style:normal}
+.plist li.taken{background:color-mix(in srgb,var(--flood) 22%,transparent)}.ltags{display:flex;justify-content:flex-start;align-items:flex-start;gap:4px;flex-wrap:wrap}.ltag{align-self:flex-start;width:auto;display:inline-block;font:700 11px var(--body);padding:2px 7px;border-radius:99px;background:var(--accent);color:#fff;text-transform:uppercase;letter-spacing:.04em}.ltag.ls{background:#2b7a78}.ltag.ll{background:#8a5a00}.lchk{display:flex;font-size:12px;gap:4px;white-space:nowrap}.offers{list-style:none;padding:0;margin:0;display:grid;gap:10px}.offer{border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:8px;padding:10px;display:grid;gap:8px}.ltag.lo{background:#555;white-space:nowrap;align-self:flex-start}.ltag.lo.accepted{background:#1c7c3a}.ltag.lo.declined,.ltag.lo.withdrawn{background:#9a2b2b}.ltag.lo.countered{background:#8a5a00}#intdlg{width:min(460px,100% - 24px)}#intform{display:flex;flex-direction:column;gap:10px;margin-top:12px}#intform fieldset{border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:8px}.regtag{font:600 12px var(--body);color:var(--accent);font-style:normal}
 .banner{background:var(--panel);border:2px solid var(--danger);border-radius:6px;padding:10px 12px;max-width:none}.banner.open{border-color:var(--accent)}
 .check{flex-direction:row;align-items:center;gap:8px;color:var(--fg)}.acct b{font:800 30px var(--display);letter-spacing:.06em}.rules{margin:8px 0 0;padding-left:20px}.pend{display:flex;flex-direction:column;gap:6px}
 .seg{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))!important}
@@ -376,6 +376,7 @@ function render(){
   if($("#results"))drawResults();
   if(ro)lockView(m);
   loadShots(m);
+  if(view==="transfers")paintDeals();
 }
 function teamList(){const ts=Object.values(S.teams);return`
 <section class="panel"><h2>Create a team</h2>
@@ -387,21 +388,24 @@ function teamList(){const ts=Object.values(S.teams);return`
 <h2>Your teams <small>${ts.length}</small></h2>
 ${ts.length?`<div class="cards">${ts.map(t=>`<button class="card" data-act="openTeam" data-id="${t.id}">${badge(t,"lg")}<span><b>${esc(t.name)}</b><small>${t.owner?"Owner: "+esc(t.owner)+" · ":""}${{custom:"Custom",club:"Club",nation:"National"}[t.type]} · ${t.squad.length} players${isClub(t)?" · "+money(balance(t))+" left":""}</small></span></button>`).join("")}</div>`:`<p class="empty-note">No teams yet. Create your own above, or add a real club or national team with players already in it.</p>`}${contacts()}`}
 const LISTS=[["t","Transfer"],["s","Swap"],["l","Loan"]];
-const listTags=p=>LISTS.filter(([k])=>p.list?.[k]).map(([k,l])=>`<span class="ltag l${k}">${l}</span>`).join("");
+let listings={};const lk=k=>encodeURIComponent(k).replace(/\./g,"%2E");
+const listOf=(tid,p)=>{const v=listings[tid]?.[lk(pkey(p))];return v!==undefined?v:p.list};
+const canList=t=>!!t&&(!ro||!!(window.LeagueDeals&&!window.LeagueDeals.owner&&window.LeagueDeals.verified&&myTeam===t.id));
+const listTags=(p,tid)=>LISTS.filter(([k])=>listOf(tid,p)?.[k]).map(([k,l])=>`<span class="ltag l${k}">${l}</span>`).join("");
 let mkf="all";
-function market(){const clubs=Object.values(S.teams).filter(isClub),rows=clubs.flatMap(t=>t.squad.filter(p=>!p.loan&&p.list&&LISTS.some(([k])=>p.list[k])).map(p=>({t,p}))).filter(x=>mkf==="all"||x.p.list[mkf]);
-return`<section class="panel"><h2>Players available <small>${rows.length}</small></h2><p>Teams list players they are ready to sell, swap or loan out. To make a deal, use the form below.</p>
+function market(){const clubs=Object.values(S.teams).filter(isClub),rows=clubs.flatMap(t=>t.squad.filter(p=>!p.loan&&LISTS.some(([k])=>listOf(t.id,p)?.[k])).map(p=>({t,p}))).filter(x=>mkf==="all"||listOf(x.t.id,x.p)[mkf]);
+return`<section class="panel"><h2>Players available <small>${rows.length}</small></h2><p>Team owners list players they are ready to sell, swap or loan out. ${canDeal()?"Tap a player, then Show interest.":"To make a deal, use the form below."}</p>
 <div class="chips tabs">${[["all","All"],...LISTS].map(([k,l])=>`<button class="btn ${mkf===k?"primary":""}" data-act="mkf" data-id="${k}">${l}</button>`).join("")}</div>
-${rows.length?`<ul class="plist">${rows.map(({t,p})=>`<li><span class="pos p${p.pos}">${POS[p.pos]}</span><button class="pname grow" data-act="profile" data-id="${esc(pkey(p))}">${face(p)}<span><b>${esc(p.n)}</b><small>${badge(t,"sm")} ${esc(t.name)} · ${esc(NATIONS[nationOf(p)]||nationOf(p))}${p.price&&p.list.t?" · asking "+money(p.price):""}</small><span class="ltags">${listTags(p)}</span></span></button></li>`).join("")}</ul>`:`<p class="empty-note">No players are listed${mkf==="all"?"":" for this yet"}. A team's squad page is where they are listed.</p>`}</section>`}
+${rows.length?`<ul class="plist">${rows.map(({t,p})=>`<li><span class="pos p${p.pos}">${POS[p.pos]}</span><button class="pname grow" data-act="profile" data-id="${esc(pkey(p))}">${face(p)}<span><b>${esc(p.n)}</b><small>${badge(t,"sm")} ${esc(t.name)} · ${esc(NATIONS[nationOf(p)]||nationOf(p))}${p.price&&listOf(t.id,p).t?" · asking "+money(p.price):""}</small><span class="ltags">${listTags(p,t.id)}</span></span></button></li>`).join("")}</ul>`:`<p class="empty-note">No players are listed${mkf==="all"?"":" for this yet"}. A team's squad page is where they are listed.</p>`}</section>`}
 function teamPage(t){if(t.type==="nation")t.squad.forEach(p=>p.club=realClub(p));const order="GDMF";const sq=[...t.squad].sort((a,b)=>order.indexOf(a.pos)-order.indexOf(b.pos)||a.no-b.no);return`
 <button class="link" data-act="backTeams">← All teams</button>
 <section class="panel team-head">
 <label class="logo-drop" title="Upload a logo">${badge(t,"xl")}<span>${t.logo?"Change logo":"Upload logo"}</span><input type="file" id="logo" accept="image/*" class="sr"></label>
 <div class="fields"><label>Team name<input id="tname" value="${esc(t.name)}" maxlength="30"></label>
 ${ro?`<p><b>Team owner:</b> ${esc(t.owner||"Not added")}</p>${isClub(t)&&window.HOSTED?`<p><b>Phone:</b> ${phoneView(t.id)}</p>`:""}`:`<label>Team owner name<input id="towner" value="${esc(t.owner||"")}" maxlength="40"></label>`}
-<div class="row"><label>Badge colour<input type="color" id="tcolor" value="${esc(t.color)}"></label>${t.logo?`<button class="btn" data-act="noLogo">Remove logo</button>`:""}${delBtn("delTeam",t.id,"Delete team")}</div>${isClub(t)?`<div class="row"><label>Transfer cap (₦)<input class="capin" type="number" min="0" id="cap-${t.id}" data-cap="${t.id}" value="${cap(t)}"></label><p><small>Spent ${money(spent(t.id))} · Earned ${money(earned(t.id))}</small><br><b>Balance ${money(balance(t))}</b></p></div>`:""}${isClub(t)&&!ro?`<label>Team phone number ${window.HOSTED?"(visible to everyone who signs in)":"(only you see it)"}<input type="tel" id="ph-${t.id}" data-phone="${t.id}" value="${esc(S.phones[t.id]||"")}" maxlength="24"></label>`:""}</div></section>
+<div class="row"><label>Badge colour<input type="color" id="tcolor" value="${esc(t.color)}"></label>${t.logo?`<button class="btn" data-act="noLogo">Remove logo</button>`:""}${delBtn("delTeam",t.id,"Delete team")}</div>${isClub(t)?`<div class="row"><label>Transfer cap (₦)<input class="capin" type="number" min="0" id="cap-${t.id}" data-cap="${t.id}" value="${cap(t)}"></label><p><small>Spent ${money(spent(t.id))} · Earned ${money(earned(t.id))}</small><br><b>Balance ${money(balance(t))}</b></p></div>`:""}${isClub(t)&&!ro&&deals?`<label>Team owner's sign-in email (lets them send and answer offers)<input type="email" id="oe-${t.id}" data-oemail="${t.id}" value="${esc(emailOf(t.id))}" placeholder="owner@gmail.com"></label>`:""}${isClub(t)&&!ro?`<label>Team phone number ${window.HOSTED?"(visible to everyone who signs in)":"(only you see it)"}<input type="tel" id="ph-${t.id}" data-phone="${t.id}" value="${esc(S.phones[t.id]||"")}" maxlength="24"></label>`:""}</div></section>
 <h2>Squad <small>${t.squad.length}</small></h2>${t.type==="club"?`<p><button class="btn editonly" data-act="refresh" data-id="${t.id}">Add missing players from this real club</button></p>`:""}
-${sq.length?`<div class="scroll"><table><thead><tr><th>No.</th><th>Player</th><th>Pos</th><th>Nation</th>${isClub(t)?`<th>Available for</th>`:""}<th></th></tr></thead><tbody>${sq.map(p=>`<tr><td><input class="num" type="number" min="1" max="99" id="no-${esc(pkey(p))}" data-no="${esc(pkey(p))}" value="${p.no}" aria-label="Shirt number"></td><td><button class="pname" data-act="profile" data-id="${esc(pkey(p))}">${face(p)}<span><b>${esc(p.n)}</b><small>${p.loan?"On loan from "+clubTag(p.loan.name):clubTag(realClub(p))||"No real club listed"}</small></span></button></td><td>${POS[p.pos]}</td><td>${esc(NATIONS[nationOf(p)]||nationOf(p))}</td>${isClub(t)?`<td>${ro?(listTags(p)||"<small>Not listed</small>"):p.loan?"<small>On loan</small>":LISTS.map(([k,l])=>`<label class="check lchk"><input type="checkbox" data-lst="${k}" data-id="${esc(pkey(p))}" ${p.list?.[k]?"checked":""}>${l}</label>`).join("")}</td>`:""}<td><button class="link" data-act="release" data-id="${esc(pkey(p))}">Remove</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty-note">No players yet. Search below and tap Register.</p>`}
+${sq.length?`<div class="scroll"><table><thead><tr><th>No.</th><th>Player</th><th>Pos</th><th>Nation</th>${isClub(t)?`<th>Available for</th>`:""}<th></th></tr></thead><tbody>${sq.map(p=>`<tr><td><input class="num" type="number" min="1" max="99" id="no-${esc(pkey(p))}" data-no="${esc(pkey(p))}" value="${p.no}" aria-label="Shirt number"></td><td><button class="pname" data-act="profile" data-id="${esc(pkey(p))}">${face(p)}<span><b>${esc(p.n)}</b><small>${p.loan?"On loan from "+clubTag(p.loan.name):clubTag(realClub(p))||"No real club listed"}</small></span></button></td><td>${POS[p.pos]}</td><td>${esc(NATIONS[nationOf(p)]||nationOf(p))}</td>${isClub(t)?`<td>${!canList(t)?(listTags(p,t.id)||"<small>Not listed</small>"):p.loan?"<small>On loan</small>":LISTS.map(([k,l])=>`<label class="check lchk"><input type="checkbox" data-own="1" data-lst="${k}" data-id="${esc(pkey(p))}" ${listOf(t.id,p)?.[k]?"checked":""}>${l}</label>`).join("")}</td>`:""}<td><button class="link" data-act="release" data-id="${esc(pkey(p))}">Remove</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty-note">No players yet. Search below and tap Register.</p>`}
 <div class="editonly"><h2>Register players</h2>${searchUI()}</div>`}
 const bulkUI=()=>ro?"":`<section class="panel"><h2>Player pictures</h2><p>Name each image after its player, for example <b>Bukayo Saka.jpg</b>, then choose them all at once. You can also tap a player to add one picture.</p><label>Choose pictures<input type="file" id="bulkphoto" accept="image/*" multiple></label></section>`;
 function searchUI(){const nats=[...new Set(allPlayers().map(p=>p.nat))].sort((a,b)=>(NATIONS[a]||a).localeCompare(NATIONS[b]||b)),clubs=[...new Set(allPlayers().map(p=>p.club).filter(Boolean))].sort();return`
@@ -522,7 +526,8 @@ function openProfile(k){const p=findPlayer(k);if(!p)return toast("That player is
   const hist=S.moves.filter(m=>m.players.some(x=>x.k===k)).reverse();
   $("#profbody").innerHTML=`<div class="prof">${face(p,"xl")}<h2>${esc(p.n)}</h2><small>${POS[p.pos]} · ${esc(NATIONS[nationOf(p)]||nationOf(p))} · Real club: ${clubTag(realClub(p))||"not listed"}</small><small>${o?"Registered to "+tm(o.id)+(entry.loan?" (on loan from "+clubTag(entry.loan.name)+")":""):"Free agent in this league"}</small>
   <h3>Record by competition</h3>${rows?`<div class="scroll"><table class="pstats"><thead><tr><th>Competition</th><th>Goals</th><th>Assists</th><th>Rating</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="empty-note">No goals, assists or ratings yet.</p>`}
-  ${entry&&listTags(entry)?`<p><b>Available for:</b> ${listTags(entry)}</p>`:""}
+  ${entry&&listTags(entry,o.id)?`<p><b>Available for:</b> ${listTags(entry,o.id)}</p>`:""}
+  ${canDeal()&&o&&o.id!==myTeam&&isClub(o)&&!entry.loan?`<p><button class="btn primary" data-act="intOpen" data-id="${esc(k)}">Show interest in this player</button></p>`:""}
   ${entry?`<label>Price tag set by ${esc(o.name)} (₦500 to ₦2,000)<input type="number" id="price" min="500" max="2000" step="50" value="${entry.price??""}" placeholder="Not set"></label>`:""}
   <div class="row editonly"><label class="btn">${photoOf(k)?"Change picture":"Add picture"}<input type="file" id="photo" accept="image/*" class="sr"></label>${photoOf(k)?`<button class="btn" data-act="noPhoto">Remove picture</button>`:""}</div></div>
   ${hist.length?`<h3>Transfer history</h3>${hist.map(moveLine).join("")}`:""}`;
@@ -550,7 +555,7 @@ ${!ro&&!acctOK()?`<p class="warn">Check this number. Nigerian bank account numbe
 ${ro?"":`<details><summary>Edit account</summary><div class="filters"><label>Account number<input id="acct-num" data-acct="num" value="${esc(a.num)}" inputmode="numeric" maxlength="12"></label><label>Bank<input id="acct-bank" data-acct="bank" value="${esc(a.bank)}" maxlength="40"></label><label>Account name<input id="acct-name" data-acct="name" value="${esc(a.name)}" maxlength="40"></label></div></details>`}</section>`}
 function transfersPage(){const clubs=Object.values(S.teams).filter(isClub),open=windowOpen();
   const rules=`<p><a href="#rules">Read the league and transfer rules</a></p>`;
-  const head=`<h1>Transfers</h1>${windowBanner()}${rules}${market()}${accountBox()}`;
+  const head=`<h1>Transfers</h1>${windowBanner()}${rules}${market()}<div id="deals" class="dealzone"></div>${accountBox()}`;
   if(!clubs.length)return head+`<p class="empty-note">Deals need a custom team or a real club team. National teams don't take part.</p>`;
   const ids=clubs.map(t=>t.id),free=tf.type==="free",swap=tf.type==="swap";
   if(!ids.includes(tf.from))tf.from=ids[0];
@@ -603,7 +608,7 @@ function confirmPay(id){const m=S.moves.find(x=>x.id===id),A=S.teams[m.a],B=S.te
   if(swap)B.squad=B.squad.filter(x=>x!==p2);
   B.squad.push(shirt(B,{...p,price:undefined,list:undefined,...(m.type==="loan"?{loan:{from:A.id,name:A.name,move:m.id}}:{})}));
   if(swap)A.squad.push(shirt(A,{...p2,price:undefined,list:undefined}));
-  m.status="done";[A,B].forEach(t=>t&&persist(t.id));persist("moves");render();toast("Payment recorded and squads updated")}
+  m.status="done";if(deals?.owner)[A,B].forEach(t=>t&&[k,swap&&m.players[1].k].forEach(x=>x&&deals.setListing(t.id,lk(x),null)));[A,B].forEach(t=>t&&persist(t.id));persist("moves");render();toast("Payment recorded and squads updated")}
 function endLoan(k){const B=Object.values(S.teams).find(t=>t.squad.some(p=>p.loan&&pkey(p)===k));if(!B)return;const p=B.squad.find(q=>q.loan&&pkey(q)===k),m=S.moves.find(x=>x.id===p.loan.move),A=S.teams[p.loan.from];
   if(!A)return toast("The owning team no longer exists");
   B.squad=B.squad.filter(x=>x!==p);if(!hasP(A,k))A.squad.push(shirt(A,{...(m?m.before[0]:{...p,loan:undefined})}));if(m){m.returned=true;persist("moves")}persist(A.id);persist(B.id);render();toast(p.n+" returned to "+A.name)}
@@ -722,11 +727,12 @@ function contacts(){const ts=Object.values(S.teams).filter(isClub);if(!ts.length
   return`<h2>Team contacts</h2><div class="scroll"><table class="contacts"><thead><tr><th>Team</th><th>Owner</th><th>Phone number</th><th></th></tr></thead><tbody>${ts.map(t=>`<tr><td>${badge(t,"sm")} ${esc(t.name)}</td><td><input id="ow-${t.id}" data-towner="${t.id}" value="${esc(t.owner||"")}" maxlength="40" aria-label="Owner of ${esc(t.name)}"></td><td><input type="tel" id="ph-${t.id}" data-phone="${t.id}" value="${esc(S.phones[t.id]||"")}" placeholder="0803 000 0000" aria-label="Phone number for ${esc(t.name)}" maxlength="24"></td><td>${S.phones[t.id]?`<button class="btn" data-act="copyPhone" data-id="${t.id}">Copy</button>`:""}</td></tr>`).join("")}</tbody></table></div><p class="count">${window.HOSTED?"Everyone who signs in can see owner names and phone numbers.":"Only you can see these numbers."}</p>`}
 let phoneRef=null,phoneChain=Promise.resolve();
 function savePhones(){if(ro)return;local();if(phoneRef)phoneChain=phoneChain.then(()=>phoneRef.set({v:{...S.phones}})).then(()=>note("Saved to your account"),()=>note("Saved in this browser only"))}
-const VIEW_ACTS=["openTeam","backTeams","openComp","backComps","profile","closeProfile","share","closeSheet","match","start","cancelSetup","tftype","follow","copyPhone","newsFor","openNews","openSeason","imgDay","imgTable","imgAwards","imgShare","imgSave","imgClose","seg","viewShot","closeShot","openRec","talk","talkClose","talkDel","morePlayers","mkf"];
+const VIEW_ACTS=["openTeam","backTeams","openComp","backComps","profile","closeProfile","share","closeSheet","match","start","cancelSetup","tftype","follow","copyPhone","newsFor","openNews","openSeason","imgDay","imgTable","imgAwards","imgShare","imgSave","imgClose","seg","viewShot","closeShot","openRec","talk","talkClose","talkDel","morePlayers","mkf","intOpen","intClose","dealReply","dealWithdraw","vfy","vfyDone"];
 function lockView(root){
+  const mine=e=>e.closest(".dealzone")||e.dataset?.own;
   root.querySelectorAll("[data-act]").forEach(b=>{if(!VIEW_ACTS.includes(b.dataset.act))b.disabled=true});
-  root.querySelectorAll("form button,.logo-drop input,input[type=file]").forEach(e=>e.disabled=true);
-  root.querySelectorAll("input:not([type=search]),select:not(#fpos,#fnat,#fclub,#target),textarea").forEach(i=>i.disabled=true)}
+  root.querySelectorAll("form button,.logo-drop input,input[type=file]").forEach(e=>{if(!mine(e))e.disabled=true});
+  root.querySelectorAll("input:not([type=search]),select:not(#fpos,#fnat,#fclub,#target),textarea").forEach(i=>{if(!mine(i))i.disabled=true})}
 /* league cup and super cup */
 const cupChoices=n=>[1,2,4].filter(g=>n>=4*g);
 function setGroups(c,groups){c.lc={groups,q:c.lc?.q??"auto"};c.cup=true;c.ko=null;Object.keys(c.res).forEach(k=>{if(/^k\d+_/.test(k))delete c.res[k]});(c.cm||[]).forEach(m=>delete c.res[m.id]);c.cm=groups.flatMap((g,i)=>roundRobin(g,1,i))}
@@ -917,6 +923,59 @@ function openTalk(b){talkAt=b.dataset.id;let d=$("#talkdlg");if(!d){d=document.c
     try{localStorage.setItem("pes.name",n)}catch(x){}err.hidden=true;btn.disabled=true;
     try{await chat.add(talkAt,n,text);t.value=""}catch(x){err.textContent="Your comment wasn't posted. Check your connection, or ask the organiser to switch comments on.";err.hidden=false}btn.disabled=false}}
 
+/* team owners: show interest in a player, then the owner replies */
+const deals=window.LeagueDeals;let myTeam=null,owners={},offers=[],offOff=null;
+const emailOf=id=>{const k=Object.keys(owners).find(k=>owners[k]===id);return k?k.replace(/,/g,"."):""};
+const canDeal=()=>!!(deals&&!deals.owner&&myTeam&&deals.verified&&S.teams[myTeam]);
+const OFFER_TYPE={transfer:"Transfer",swap:"Swap",loan:"Loan"},OFFER_STATE={open:"Waiting for a reply",accepted:"Accepted",declined:"Declined",countered:"Counter offer",withdrawn:"Withdrawn"};
+function setOffers(l){offers=l.sort((a,b)=>(b.at||0)-(a.at||0));paintDeals()}
+function watchBox(){offOff?.();offOff=null;if(!deals)return;
+  if(deals.owner)offOff=deals.watchOffers(null,v=>{const m=new Map();Object.values(v).forEach(b=>Object.entries(b||{}).forEach(([id,o])=>m.set(id,{...o,id})));setOffers([...m.values()])});
+  else if(myTeam&&deals.verified)offOff=deals.watchOffers(myTeam,v=>setOffers(Object.entries(v).map(([id,o])=>({...o,id}))))}
+if(deals?.watchListings)deals.watchListings(v=>{listings=v||{};const a=document.activeElement;if(!a||!/TEXTAREA|INPUT|SELECT/.test(a.tagName)||a.type==='checkbox')if(view==='teams'||view==='transfers')render()});
+if(deals){deals.watchMine(id=>{myTeam=id;watchBox();paintDeals()});if(deals.owner){deals.watchOwners(m=>{owners=m;document.querySelectorAll("[data-oemail]").forEach(i=>{if(document.activeElement!==i)i.value=emailOf(i.dataset.oemail)})});watchBox()}}
+const when=t=>t?new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Africa/Lagos"}):"";
+function offerRow(o,org){const mine=o.from===myTeam&&!org,inbox=o.to===myTeam&&!org,live=o.status==="open"||o.status==="countered";
+  return`<li class="offer"><div class="row"><span>${faceK(o.pk,o.pn,"sm")}</span><div class="grow"><b>${esc(o.fn||"A team")}</b> wants <b>${esc(o.pn)}</b> from <b>${esc(o.tn||"a team")}</b><br><small>${OFFER_TYPE[o.type]||o.type}${o.amt?" · offering "+money(o.amt):""}${o.sn?" · swap for "+esc(o.sn):""} · ${when(o.at)}${org||inbox?" · "+esc(o.email||""):""}</small></div><span class="ltag lo ${o.status}">${OFFER_STATE[o.status]||o.status}</span></div>
+${o.msg?`<p class="pre">${esc(o.msg)}</p>`:""}${o.reply?`<p class="pre"><b>Reply:</b> ${esc(o.reply)}</p>`:""}
+${inbox&&live?`<label>Your reply<textarea id="rp-${o.id}" maxlength="300" rows="2" placeholder="Write a reply, or a counter offer"></textarea></label><div class="row"><button class="btn primary" data-act="dealReply" data-id="${o.id}:accepted">Accept</button><button class="btn" data-act="dealReply" data-id="${o.id}:countered">Counter</button><button class="btn" data-act="dealReply" data-id="${o.id}:declined">Decline</button></div>`:""}
+${mine&&live?`<div class="row"><button class="btn" data-act="dealWithdraw" data-id="${o.id}">Withdraw</button></div>`:""}
+${org&&o.status==="accepted"?`<div class="row"><button class="btn primary" data-act="dealRecord" data-id="${o.id}">Fill in this deal below</button></div>`:""}</li>`}
+function dealsHTML(){if(!deals)return"";
+  if(deals.owner)return`<section class="panel"><h2>Interest shown by teams <small>${offers.length}</small></h2>${offers.length?`<ul class="offers">${offers.map(o=>offerRow(o,true)).join("")}</ul><p><small>When an owner accepts, tap Fill in this deal and record it after payment.</small></p>`:`<p class="empty-note">No team has shown interest in a player yet.</p>`}</section>`;
+  if(!myTeam||!S.teams[myTeam])return"";
+  const t=S.teams[myTeam];
+  if(!deals.verified)return`<section class="panel"><h2>${esc(t.name)}: confirm your email</h2><p>${esc(deals.email)} is attached to ${esc(t.name)}. Confirm it to send and answer offers.</p><div class="row"><button class="btn primary" data-act="vfy">Send confirmation email</button><button class="btn" data-act="vfyDone">I have confirmed it</button></div></section>`;
+  const inc=offers.filter(o=>o.to===myTeam),out=offers.filter(o=>o.from===myTeam);
+  return`<section class="panel"><h2>${badge(t,"sm")} ${esc(t.name)}: your offers</h2><p>You can answer offers for your players here. To show interest in a player, open their profile.</p>
+<h3>Offers for your players <small>${inc.length}</small></h3>${inc.length?`<ul class="offers">${inc.map(o=>offerRow(o)).join("")}</ul>`:`<p class="empty-note">Nobody has shown interest yet.</p>`}
+<h3>Interest you have shown <small>${out.length}</small></h3>${out.length?`<ul class="offers">${out.map(o=>offerRow(o)).join("")}</ul>`:`<p class="empty-note">Open a player's profile and tap Show interest.</p>`}</section>`}
+function paintDeals(){if(!deals)return;const n=deals.owner?0:offers.filter(o=>o.to===myTeam&&o.status==="open").length,a=document.querySelector('nav a[data-v=transfers]');if(a)a.textContent="Transfers"+(n?` (${n})`:"");
+  const z=$("#deals");if(!z)return;const keep={};z.querySelectorAll("textarea").forEach(x=>keep[x.id]=x.value);z.innerHTML=dealsHTML();z.querySelectorAll("textarea").forEach(x=>{if(keep[x.id])x.value=keep[x.id]})}
+function openInterest(k){if(!canDeal())return toast("Only a team owner who has signed in with their attached email can do this");
+  const p=findPlayer(k),o=ownerOf(k),me=S.teams[myTeam];if(!p||!o||o.id===myTeam)return toast("This player is not with another team");
+  const entry=o.squad.find(q=>pkey(q)===k);if(entry.loan)return toast("This player is on loan and can't be bargained for");
+  let d=$("#intdlg");if(!d){d=document.createElement("dialog");d.id="intdlg";document.body.appendChild(d)}
+  const mineSq=me.squad.filter(q=>!q.loan),rg=t=>`₦${RULES[t][0]} to ₦${RULES[t][1].toLocaleString()}`;
+  d.innerHTML=`<h3>Show interest in ${esc(p.n)}</h3><p><small>Registered to ${esc(o.name)}${listTags(entry,o.id)?" · Available for: ":""}</small> ${listTags(entry,o.id)}</p>
+<form id="intform"><label>Your club<select id="int-club"><option>${esc(me.name)}</option></select></label>
+<label>Your registered email<input id="int-email" type="email" readonly value="${esc(deals.email)}"></label>
+<fieldset><legend>What do you want to bargain on?</legend>${["transfer","swap","loan"].map((t,i)=>`<label class="check"><input type="radio" name="int-type" value="${t}" ${i?"":"checked"}>${OFFER_TYPE[t]}${t==="swap"?" (₦"+SWAP_FEE+" each team)":" ("+rg(t)+")"}</label>`).join("")}</fieldset>
+<label id="int-amtw">Amount you offer (₦)<input type="number" id="int-amt" step="50" inputmode="numeric" value="${entry.price||""}"></label>
+<label id="int-sww" hidden>Your player to swap<select id="int-sk"><option value="">Choose a player</option>${mineSq.map(q=>`<option value="${esc(pkey(q))}">${esc(q.n)}</option>`).join("")}</select></label>
+<label>Message (optional)<textarea id="int-msg" maxlength="300" rows="3"></textarea></label><p class="warn" id="int-err" hidden></p>
+<div class="sheet-actions"><button type="button" class="btn" data-act="intClose">Cancel</button><button class="btn primary">Send interest</button></div></form>`;
+  const sync=()=>{const t=d.querySelector("[name=int-type]:checked").value;$("#int-amtw").hidden=t==="swap";$("#int-sww").hidden=t!=="swap";if(t!=="swap"){$("#int-amt").min=RULES[t][0];$("#int-amt").max=RULES[t][1]}};
+  d.onchange=sync;sync();d.showModal();
+  $("#intform").onsubmit=async e=>{e.preventDefault();e.stopPropagation();const err=$("#int-err"),t=d.querySelector("[name=int-type]:checked").value,amt=Math.round(+$("#int-amt").value),sk=$("#int-sk").value,msg=$("#int-msg").value.trim();err.hidden=true;
+    const bad=m=>{err.textContent=m;err.hidden=false};
+    if(t!=="swap"&&!(amt>=RULES[t][0]&&amt<=RULES[t][1]))return bad("Enter an amount of "+rg(t)+".");
+    if(t==="swap"&&!sk)return bad("Choose which of your players you would swap.");
+    if(offers.some(x=>x.from===myTeam&&x.pk===k&&x.type===t&&(x.status==="open"||x.status==="countered")))return bad("You already have an open offer like this for "+p.n+".");
+    const sp=t==="swap"?me.squad.find(q=>pkey(q)===sk):null,o2={from:myTeam,to:o.id,fn:me.name,tn:o.name,pk:k,pn:p.n,type:t};if(t!=="swap")o2.amt=amt;if(sp){o2.sk=sk;o2.sn=sp.n}if(msg)o2.msg=msg;
+    const btn=$("#intform .primary");btn.disabled=true;
+    try{await deals.send(o2);d.close();toast("Interest sent to "+o.name)}catch(x){bad("It wasn't sent. Check your connection, or ask the organiser to publish the latest database rules.")}btn.disabled=false}}
+
 /* follow and visitor site */
 function visitorHTML(){const data={...S,phones:{},acct:acctOK()?S.acct:{num:"",bank:"",name:""},made:today()};
   const css=[...document.querySelectorAll("style")].filter(s=>s.id==="css").map(s=>s.outerHTML).join("");
@@ -994,9 +1053,15 @@ const acts={
   seg:k=>{const y=scrollY;seg=k;render();scrollTo(0,y)},
   openComp:id=>{seg="league";openComp=id;render();scrollTo(0,0)},backComps:()=>{openComp=null;render()},
   noLogo:()=>{S.teams[openTeam].logo=null;persist(openTeam);render()},
-  delTeam:id=>{if(Object.values(S.comps).some(c=>c.sc&&(c.sc.h===id||c.sc.a===id))||S.moves.some(m=>m.status==="pending"&&(m.a===id||m.b===id)))return toast("This team is in a super cup or an unpaid deal");if(Object.values(S.teams).some(t=>t.squad.some(p=>p.loan&&(t.id===id||p.loan.from===id))))return toast("End this team's loans first");if(Object.values(S.comps).some(c=>c.teams.includes(id)||c.pre?.some(m=>m.h===id||m.a===id)))return toast("This team is in a league or tournament. Delete that first.");delete S.teams[id];picked.delete(id);delete S.phones[id];savePhones();persist(id);openTeam=null;render()},
+  delTeam:id=>{if(deals?.owner&&emailOf(id))deals.setOwner(id,"",owners);if(Object.values(S.comps).some(c=>c.sc&&(c.sc.h===id||c.sc.a===id))||S.moves.some(m=>m.status==="pending"&&(m.a===id||m.b===id)))return toast("This team is in a super cup or an unpaid deal");if(Object.values(S.teams).some(t=>t.squad.some(p=>p.loan&&(t.id===id||p.loan.from===id))))return toast("End this team's loans first");if(Object.values(S.comps).some(c=>c.teams.includes(id)||c.pre?.some(m=>m.h===id||m.a===id)))return toast("This team is in a league or tournament. Delete that first.");delete S.teams[id];picked.delete(id);delete S.phones[id];savePhones();persist(id);openTeam=null;render()},
   delComp:id=>{dropShots(S.comps[id],Object.keys(S.comps[id].res));delete S.comps[id];persist(id);openComp=null;render()},
   mkf:k=>{mkf=k;render()},
+  intOpen:k=>openInterest(k),intClose:()=>$("#intdlg").close(),
+  vfy:()=>deals.sendVerify().then(()=>toast("Confirmation email sent to "+deals.email+". Open it, then tap I have confirmed it."),()=>toast("It couldn't be sent. Try again in a few minutes.")),
+  vfyDone:()=>deals.recheck().catch(()=>toast("Couldn't check. Try again.")),
+  dealReply:x=>{const [id,st]=x.split(":"),o=offers.find(q=>q.id===id);if(!o)return;const r=($("#rp-"+id)?.value||"").trim().slice(0,300);if(st==="countered"&&!r)return toast("Write your counter offer in the reply box first");deals.respond(o,st,r).then(()=>toast(st==="accepted"?"Accepted. The organiser will complete the deal":"Reply sent"),()=>toast("The reply wasn't sent. Try again."))},
+  dealWithdraw:id=>{const o=offers.find(q=>q.id===id);if(o)deals.respond(o,"withdrawn").then(()=>toast("Offer withdrawn"),()=>toast("That didn't work. Try again."))},
+  dealRecord:id=>{const o=offers.find(q=>q.id===id);if(!o)return;tf={type:o.type,from:o.to,to:o.from,p:o.pk,p2:o.sk||"",fee:o.amt?String(o.amt):"",ok:false};render();toast("Deal filled in below. Check it, then record it.");setTimeout(()=>document.querySelector("[data-form=move]")?.scrollIntoView(),100)},
   release:k=>{const t=S.teams[openTeam];if(t.squad.some(p=>p.loan&&pkey(p)===k))return toast("This player is on loan. End the loan on the Transfers tab.");t.squad=t.squad.filter(p=>pkey(p)!==k);persist(openTeam);render()},
   reg:i=>{const tid=view==="teams"?openTeam:target;if(!tid)return toast("Create a team first");addToSquad(tid,shown[+i]);if(view==="teams"){const y=scrollY;render();scrollTo(0,y)}else drawResults()},
   match:openMatch,ungoal:i=>{match.sc.splice(+i,1);drawScorers()},
@@ -1030,8 +1095,16 @@ document.addEventListener("submit",e=>{e.preventDefault();if(ro)return;const f=e
   if(f==="qnation"){const k=v("natsel");add(newTeam(NATIONS[k],"nation",allPlayers().filter(p=>p.nat===k)))}
 });
 document.addEventListener("input",e=>{if(e.target.dataset.tf)tf[e.target.dataset.tf]=e.target.value;const sk={kname:"name",klegs:"legs",kcup:"cup",kw1:"w1",kw2:"w2",kpre:"pre",ksuper:"sup",ksh:"sh",ksa:"sa",kformat:"format"}[e.target.id];if(sk&&setup){setup[sk]=e.target.value;if(sk==="sup")render()}const k={fq:"q",fpos:"pos",fnat:"nat",fclub:"club"}[e.target.id];if(k){filter[k]=e.target.value;more=60;drawResults()}});
-document.addEventListener("change",e=>{const el=e.target;if(ro)return;
-  if(el.dataset.lst){const t=S.teams[openTeam],p=t?.squad.find(q=>pkey(q)===el.dataset.id);if(!p)return;p.list={...(p.list||{}),[el.dataset.lst]:el.checked};if(!LISTS.some(([k])=>p.list[k]))delete p.list;persist(t.id);const y=scrollY;render();scrollTo(0,y);return}
+function setList(t,p,k,on){const cur={t:false,s:false,l:false,...(listOf(t.id,p)||{})};cur[k]=on;
+  if(deals){listings[t.id]={...(listings[t.id]||{}),[lk(pkey(p))]:cur};deals.setListing(t.id,lk(pkey(p)),cur).catch(()=>{toast("That couldn't be saved. Publish the latest database rules in Firebase.");delete listings[t.id][lk(pkey(p))];render()})}
+  else{p.list=cur;if(!LISTS.some(([x])=>cur[x]))delete p.list;persist(t.id)}}
+document.addEventListener("change",e=>{const el=e.target;
+  if(el.dataset.lst){const t=S.teams[openTeam],p=t?.squad.find(q=>pkey(q)===el.dataset.id);if(!p||!canList(t))return;setList(t,p,el.dataset.lst,el.checked);const y=scrollY;render();scrollTo(0,y);return}
+  if(ro)return;
+  if(el.dataset.oemail){if(!deals)return;const v=el.value.trim().toLowerCase(),id=el.dataset.oemail;
+    if(v&&!/^[^\s@#$\[\]\/]+@[^\s@#$\[\]\/]+\.[^\s@#$\[\]\/]+$/.test(v)){toast("Enter a valid email address");return}
+    const k=deals.key(v);if(v&&owners[k]&&owners[k]!==id){toast("That email is already attached to "+(S.teams[owners[k]]?.name||"another team"));el.value=emailOf(id);return}
+    deals.setOwner(id,v,owners).then(()=>toast(v?"Email attached to "+S.teams[id].name:"Email removed"),()=>{toast("That couldn't be saved. Publish the latest database rules in Firebase.");el.value=emailOf(id)});return}
   if(el.dataset.phone){const v=el.value.replace(/[^0-9+ ()-]/g,"").trim();if(v)S.phones[el.dataset.phone]=v;else delete S.phones[el.dataset.phone];savePhones();render();return}
   if(el.id==="towner"||el.dataset.towner){const t=S.teams[el.dataset.towner||openTeam];t.owner=el.value.trim().slice(0,40);persist(t.id);render();return}
   if(el.dataset.tf){const k=el.dataset.tf;tf[k]=k==="ok"?el.checked:el.value;if(k==="from"||k==="to"){tf.p=tf.p2="";render()}
@@ -1081,6 +1154,17 @@ function start(u){started=true;const isOwner=!!u.emailVerified&&(u.email||"").to
   window.LeagueChat={uid:u.uid,owner:isOwner,name:u.displayName||"",watch:(next,err)=>talk.on("value",s=>next(s.val()||{}),err),
     add:(thread,name,text)=>{const d={uid:u.uid,name,text,at:firebase.database.ServerValue.TIMESTAMP};if(isOwner)d.org=true;return talk.child(thread).push(d)},
     remove:(thread,id)=>talk.child(thread).child(id).remove()};
+  const ek=e=>String(e||"").trim().toLowerCase().replace(/\./g,","),me=(u.email||"").toLowerCase(),TS=firebase.database.ServerValue.TIMESTAMP,root=rt.ref();
+  window.LeagueDeals={email:me,verified:!!u.emailVerified,owner:isOwner,key:ek,
+    watchMine:next=>rt.ref("teamOwners/"+ek(me)).on("value",s=>next(s.val()||null),()=>next(null)),
+    watchOwners:next=>rt.ref("teamOwners").on("value",s=>next(s.val()||{}),()=>next({})),
+    watchOffers:(team,next)=>{const r=rt.ref(team?"offers/"+team:"offers"),f=s=>next(s.val()||{});r.on("value",f,()=>next({}));return()=>r.off("value",f)},
+    setOwner:(team,email,old)=>{const up={};Object.entries(old||{}).forEach(([k,v])=>{if(v===team)up["teamOwners/"+k]=null});if(email)up["teamOwners/"+ek(email)]=team;return root.update(up)},
+    send:o=>{const id=rt.ref("offers/"+o.to).push().key,d={...o,email:me,at:TS,status:"open"};return root.update({["offers/"+o.to+"/"+id]:d,["offers/"+o.from+"/"+id]:d})},
+    respond:(o,status,reply)=>{const up={};[o.to,o.from].forEach(t=>{up["offers/"+t+"/"+o.id+"/status"]=status;if(reply)up["offers/"+t+"/"+o.id+"/reply"]=reply});return root.update(up)},
+    watchListings:next=>rt.ref("listings").on("value",s=>next(s.val()||{}),()=>next({})),
+    setListing:(team,key,v)=>rt.ref("listings/"+team+"/"+key).set(v?{t:!!v.t,s:!!v.s,l:!!v.l}:null),
+    sendVerify:()=>u.sendEmailVerification(),recheck:()=>u.reload().then(()=>location.reload())};
   gate.hidden=true;const s=document.createElement("script");s.textContent=document.getElementById("app").textContent;document.body.appendChild(s);
   const out=document.createElement("button");out.className="btn signout";out.textContent="Sign out";out.title="Signed in as "+(u.email||"");out.onclick=()=>auth.signOut();document.querySelector("header .wrap").appendChild(out);
   document.querySelector("footer").append(" Signed in as "+(u.email||"")+".");
@@ -1093,6 +1177,6 @@ const remember=()=>{try{localStorage.setItem("pes.email",q("#gemail").value.trim
 const run=p=>{say("Please wait…");p.catch(e=>say(why(e)))};
 q("#ggoogle").onclick=()=>run(auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()));
 q("#gform").onsubmit=e=>{e.preventDefault();remember();run(auth.signInWithEmailAndPassword(q("#gemail").value.trim(),q("#gpass").value))};
-q("#gnew").onclick=()=>{if(q("#gform").reportValidity())remember(),run(auth.createUserWithEmailAndPassword(q("#gemail").value.trim(),q("#gpass").value))};
+q("#gnew").onclick=()=>{if(q("#gform").reportValidity())remember(),run(auth.createUserWithEmailAndPassword(q("#gemail").value.trim(),q("#gpass").value).then(c=>c.user.sendEmailVerification().catch(()=>{})))};
 })();
 </script></body></html>

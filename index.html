@@ -65,7 +65,7 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);bord
 .record{align-items:start}.record dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0;font-size:14px}.record dt{color:var(--muted)}.record dd{margin:0;font-weight:600}
 .contacts input{min-width:140px}
 .followbtn{margin-left:auto;background:var(--flood);border-color:var(--flood);color:#081a30}
-.plist li.taken{background:color-mix(in srgb,var(--flood) 22%,transparent)}.regtag{font:600 12px var(--body);color:var(--accent);font-style:normal}
+.plist li.taken{background:color-mix(in srgb,var(--flood) 22%,transparent)}.ltags{display:flex;justify-content:flex-start;align-items:flex-start;gap:4px;flex-wrap:wrap}.ltag{align-self:flex-start;width:auto;display:inline-block;font:700 11px var(--body);padding:2px 7px;border-radius:99px;background:var(--accent);color:#fff;text-transform:uppercase;letter-spacing:.04em}.ltag.ls{background:#2b7a78}.ltag.ll{background:#8a5a00}.lchk{display:flex;font-size:12px;gap:4px;white-space:nowrap}.regtag{font:600 12px var(--body);color:var(--accent);font-style:normal}
 .banner{background:var(--panel);border:2px solid var(--danger);border-radius:6px;padding:10px 12px;max-width:none}.banner.open{border-color:var(--accent)}
 .check{flex-direction:row;align-items:center;gap:8px;color:var(--fg)}.acct b{font:800 30px var(--display);letter-spacing:.06em}.rules{margin:8px 0 0;padding-left:20px}.pend{display:flex;flex-direction:column;gap:6px}
 .seg{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))!important}
@@ -386,6 +386,13 @@ function teamList(){const ts=Object.values(S.teams);return`
 </div></section>
 <h2>Your teams <small>${ts.length}</small></h2>
 ${ts.length?`<div class="cards">${ts.map(t=>`<button class="card" data-act="openTeam" data-id="${t.id}">${badge(t,"lg")}<span><b>${esc(t.name)}</b><small>${t.owner?"Owner: "+esc(t.owner)+" · ":""}${{custom:"Custom",club:"Club",nation:"National"}[t.type]} · ${t.squad.length} players${isClub(t)?" · "+money(balance(t))+" left":""}</small></span></button>`).join("")}</div>`:`<p class="empty-note">No teams yet. Create your own above, or add a real club or national team with players already in it.</p>`}${contacts()}`}
+const LISTS=[["t","Transfer"],["s","Swap"],["l","Loan"]];
+const listTags=p=>LISTS.filter(([k])=>p.list?.[k]).map(([k,l])=>`<span class="ltag l${k}">${l}</span>`).join("");
+let mkf="all";
+function market(){const clubs=Object.values(S.teams).filter(isClub),rows=clubs.flatMap(t=>t.squad.filter(p=>!p.loan&&p.list&&LISTS.some(([k])=>p.list[k])).map(p=>({t,p}))).filter(x=>mkf==="all"||x.p.list[mkf]);
+return`<section class="panel"><h2>Players available <small>${rows.length}</small></h2><p>Teams list players they are ready to sell, swap or loan out. To make a deal, use the form below.</p>
+<div class="chips tabs">${[["all","All"],...LISTS].map(([k,l])=>`<button class="btn ${mkf===k?"primary":""}" data-act="mkf" data-id="${k}">${l}</button>`).join("")}</div>
+${rows.length?`<ul class="plist">${rows.map(({t,p})=>`<li><span class="pos p${p.pos}">${POS[p.pos]}</span><button class="pname grow" data-act="profile" data-id="${esc(pkey(p))}">${face(p)}<span><b>${esc(p.n)}</b><small>${badge(t,"sm")} ${esc(t.name)} · ${esc(NATIONS[nationOf(p)]||nationOf(p))}${p.price&&p.list.t?" · asking "+money(p.price):""}</small><span class="ltags">${listTags(p)}</span></span></button></li>`).join("")}</ul>`:`<p class="empty-note">No players are listed${mkf==="all"?"":" for this yet"}. A team's squad page is where they are listed.</p>`}</section>`}
 function teamPage(t){if(t.type==="nation")t.squad.forEach(p=>p.club=realClub(p));const order="GDMF";const sq=[...t.squad].sort((a,b)=>order.indexOf(a.pos)-order.indexOf(b.pos)||a.no-b.no);return`
 <button class="link" data-act="backTeams">← All teams</button>
 <section class="panel team-head">
@@ -394,7 +401,7 @@ function teamPage(t){if(t.type==="nation")t.squad.forEach(p=>p.club=realClub(p))
 ${ro?`<p><b>Team owner:</b> ${esc(t.owner||"Not added")}</p>${isClub(t)&&window.HOSTED?`<p><b>Phone:</b> ${phoneView(t.id)}</p>`:""}`:`<label>Team owner name<input id="towner" value="${esc(t.owner||"")}" maxlength="40"></label>`}
 <div class="row"><label>Badge colour<input type="color" id="tcolor" value="${esc(t.color)}"></label>${t.logo?`<button class="btn" data-act="noLogo">Remove logo</button>`:""}${delBtn("delTeam",t.id,"Delete team")}</div>${isClub(t)?`<div class="row"><label>Transfer cap (₦)<input class="capin" type="number" min="0" id="cap-${t.id}" data-cap="${t.id}" value="${cap(t)}"></label><p><small>Spent ${money(spent(t.id))} · Earned ${money(earned(t.id))}</small><br><b>Balance ${money(balance(t))}</b></p></div>`:""}${isClub(t)&&!ro?`<label>Team phone number ${window.HOSTED?"(visible to everyone who signs in)":"(only you see it)"}<input type="tel" id="ph-${t.id}" data-phone="${t.id}" value="${esc(S.phones[t.id]||"")}" maxlength="24"></label>`:""}</div></section>
 <h2>Squad <small>${t.squad.length}</small></h2>${t.type==="club"?`<p><button class="btn editonly" data-act="refresh" data-id="${t.id}">Add missing players from this real club</button></p>`:""}
-${sq.length?`<div class="scroll"><table><thead><tr><th>No.</th><th>Player</th><th>Pos</th><th>Nation</th><th></th></tr></thead><tbody>${sq.map(p=>`<tr><td><input class="num" type="number" min="1" max="99" id="no-${esc(pkey(p))}" data-no="${esc(pkey(p))}" value="${p.no}" aria-label="Shirt number"></td><td><button class="pname" data-act="profile" data-id="${esc(pkey(p))}">${face(p)}<span><b>${esc(p.n)}</b><small>${p.loan?"On loan from "+clubTag(p.loan.name):clubTag(realClub(p))||"No real club listed"}</small></span></button></td><td>${POS[p.pos]}</td><td>${esc(NATIONS[nationOf(p)]||nationOf(p))}</td><td><button class="link" data-act="release" data-id="${esc(pkey(p))}">Remove</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty-note">No players yet. Search below and tap Register.</p>`}
+${sq.length?`<div class="scroll"><table><thead><tr><th>No.</th><th>Player</th><th>Pos</th><th>Nation</th>${isClub(t)?`<th>Available for</th>`:""}<th></th></tr></thead><tbody>${sq.map(p=>`<tr><td><input class="num" type="number" min="1" max="99" id="no-${esc(pkey(p))}" data-no="${esc(pkey(p))}" value="${p.no}" aria-label="Shirt number"></td><td><button class="pname" data-act="profile" data-id="${esc(pkey(p))}">${face(p)}<span><b>${esc(p.n)}</b><small>${p.loan?"On loan from "+clubTag(p.loan.name):clubTag(realClub(p))||"No real club listed"}</small></span></button></td><td>${POS[p.pos]}</td><td>${esc(NATIONS[nationOf(p)]||nationOf(p))}</td>${isClub(t)?`<td>${ro?(listTags(p)||"<small>Not listed</small>"):p.loan?"<small>On loan</small>":LISTS.map(([k,l])=>`<label class="check lchk"><input type="checkbox" data-lst="${k}" data-id="${esc(pkey(p))}" ${p.list?.[k]?"checked":""}>${l}</label>`).join("")}</td>`:""}<td><button class="link" data-act="release" data-id="${esc(pkey(p))}">Remove</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty-note">No players yet. Search below and tap Register.</p>`}
 <div class="editonly"><h2>Register players</h2>${searchUI()}</div>`}
 const bulkUI=()=>ro?"":`<section class="panel"><h2>Player pictures</h2><p>Name each image after its player, for example <b>Bukayo Saka.jpg</b>, then choose them all at once. You can also tap a player to add one picture.</p><label>Choose pictures<input type="file" id="bulkphoto" accept="image/*" multiple></label></section>`;
 function searchUI(){const nats=[...new Set(allPlayers().map(p=>p.nat))].sort((a,b)=>(NATIONS[a]||a).localeCompare(NATIONS[b]||b)),clubs=[...new Set(allPlayers().map(p=>p.club).filter(Boolean))].sort();return`
@@ -515,6 +522,7 @@ function openProfile(k){const p=findPlayer(k);if(!p)return toast("That player is
   const hist=S.moves.filter(m=>m.players.some(x=>x.k===k)).reverse();
   $("#profbody").innerHTML=`<div class="prof">${face(p,"xl")}<h2>${esc(p.n)}</h2><small>${POS[p.pos]} · ${esc(NATIONS[nationOf(p)]||nationOf(p))} · Real club: ${clubTag(realClub(p))||"not listed"}</small><small>${o?"Registered to "+tm(o.id)+(entry.loan?" (on loan from "+clubTag(entry.loan.name)+")":""):"Free agent in this league"}</small>
   <h3>Record by competition</h3>${rows?`<div class="scroll"><table class="pstats"><thead><tr><th>Competition</th><th>Goals</th><th>Assists</th><th>Rating</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="empty-note">No goals, assists or ratings yet.</p>`}
+  ${entry&&listTags(entry)?`<p><b>Available for:</b> ${listTags(entry)}</p>`:""}
   ${entry?`<label>Price tag set by ${esc(o.name)} (₦500 to ₦2,000)<input type="number" id="price" min="500" max="2000" step="50" value="${entry.price??""}" placeholder="Not set"></label>`:""}
   <div class="row editonly"><label class="btn">${photoOf(k)?"Change picture":"Add picture"}<input type="file" id="photo" accept="image/*" class="sr"></label>${photoOf(k)?`<button class="btn" data-act="noPhoto">Remove picture</button>`:""}</div></div>
   ${hist.length?`<h3>Transfer history</h3>${hist.map(moveLine).join("")}`:""}`;
@@ -542,7 +550,7 @@ ${!ro&&!acctOK()?`<p class="warn">Check this number. Nigerian bank account numbe
 ${ro?"":`<details><summary>Edit account</summary><div class="filters"><label>Account number<input id="acct-num" data-acct="num" value="${esc(a.num)}" inputmode="numeric" maxlength="12"></label><label>Bank<input id="acct-bank" data-acct="bank" value="${esc(a.bank)}" maxlength="40"></label><label>Account name<input id="acct-name" data-acct="name" value="${esc(a.name)}" maxlength="40"></label></div></details>`}</section>`}
 function transfersPage(){const clubs=Object.values(S.teams).filter(isClub),open=windowOpen();
   const rules=`<p><a href="#rules">Read the league and transfer rules</a></p>`;
-  const head=`<h1>Transfers</h1>${windowBanner()}${rules}${accountBox()}`;
+  const head=`<h1>Transfers</h1>${windowBanner()}${rules}${market()}${accountBox()}`;
   if(!clubs.length)return head+`<p class="empty-note">Deals need a custom team or a real club team. National teams don't take part.</p>`;
   const ids=clubs.map(t=>t.id),free=tf.type==="free",swap=tf.type==="swap";
   if(!ids.includes(tf.from))tf.from=ids[0];
@@ -593,8 +601,8 @@ function confirmPay(id){const m=S.moves.find(x=>x.id===id),A=S.teams[m.a],B=S.te
   m.before=swap?[{...p},{...p2}]:[{...p}];
   if(A)A.squad=A.squad.filter(x=>x!==p);
   if(swap)B.squad=B.squad.filter(x=>x!==p2);
-  B.squad.push(shirt(B,{...p,price:undefined,...(m.type==="loan"?{loan:{from:A.id,name:A.name,move:m.id}}:{})}));
-  if(swap)A.squad.push(shirt(A,{...p2,price:undefined}));
+  B.squad.push(shirt(B,{...p,price:undefined,list:undefined,...(m.type==="loan"?{loan:{from:A.id,name:A.name,move:m.id}}:{})}));
+  if(swap)A.squad.push(shirt(A,{...p2,price:undefined,list:undefined}));
   m.status="done";[A,B].forEach(t=>t&&persist(t.id));persist("moves");render();toast("Payment recorded and squads updated")}
 function endLoan(k){const B=Object.values(S.teams).find(t=>t.squad.some(p=>p.loan&&pkey(p)===k));if(!B)return;const p=B.squad.find(q=>q.loan&&pkey(q)===k),m=S.moves.find(x=>x.id===p.loan.move),A=S.teams[p.loan.from];
   if(!A)return toast("The owning team no longer exists");
@@ -714,7 +722,7 @@ function contacts(){const ts=Object.values(S.teams).filter(isClub);if(!ts.length
   return`<h2>Team contacts</h2><div class="scroll"><table class="contacts"><thead><tr><th>Team</th><th>Owner</th><th>Phone number</th><th></th></tr></thead><tbody>${ts.map(t=>`<tr><td>${badge(t,"sm")} ${esc(t.name)}</td><td><input id="ow-${t.id}" data-towner="${t.id}" value="${esc(t.owner||"")}" maxlength="40" aria-label="Owner of ${esc(t.name)}"></td><td><input type="tel" id="ph-${t.id}" data-phone="${t.id}" value="${esc(S.phones[t.id]||"")}" placeholder="0803 000 0000" aria-label="Phone number for ${esc(t.name)}" maxlength="24"></td><td>${S.phones[t.id]?`<button class="btn" data-act="copyPhone" data-id="${t.id}">Copy</button>`:""}</td></tr>`).join("")}</tbody></table></div><p class="count">${window.HOSTED?"Everyone who signs in can see owner names and phone numbers.":"Only you can see these numbers."}</p>`}
 let phoneRef=null,phoneChain=Promise.resolve();
 function savePhones(){if(ro)return;local();if(phoneRef)phoneChain=phoneChain.then(()=>phoneRef.set({v:{...S.phones}})).then(()=>note("Saved to your account"),()=>note("Saved in this browser only"))}
-const VIEW_ACTS=["openTeam","backTeams","openComp","backComps","profile","closeProfile","share","closeSheet","match","start","cancelSetup","tftype","follow","copyPhone","newsFor","openNews","openSeason","imgDay","imgTable","imgAwards","imgShare","imgSave","imgClose","seg","viewShot","closeShot","openRec","talk","talkClose","talkDel","morePlayers"];
+const VIEW_ACTS=["openTeam","backTeams","openComp","backComps","profile","closeProfile","share","closeSheet","match","start","cancelSetup","tftype","follow","copyPhone","newsFor","openNews","openSeason","imgDay","imgTable","imgAwards","imgShare","imgSave","imgClose","seg","viewShot","closeShot","openRec","talk","talkClose","talkDel","morePlayers","mkf"];
 function lockView(root){
   root.querySelectorAll("[data-act]").forEach(b=>{if(!VIEW_ACTS.includes(b.dataset.act))b.disabled=true});
   root.querySelectorAll("form button,.logo-drop input,input[type=file]").forEach(e=>e.disabled=true);
@@ -988,6 +996,7 @@ const acts={
   noLogo:()=>{S.teams[openTeam].logo=null;persist(openTeam);render()},
   delTeam:id=>{if(Object.values(S.comps).some(c=>c.sc&&(c.sc.h===id||c.sc.a===id))||S.moves.some(m=>m.status==="pending"&&(m.a===id||m.b===id)))return toast("This team is in a super cup or an unpaid deal");if(Object.values(S.teams).some(t=>t.squad.some(p=>p.loan&&(t.id===id||p.loan.from===id))))return toast("End this team's loans first");if(Object.values(S.comps).some(c=>c.teams.includes(id)||c.pre?.some(m=>m.h===id||m.a===id)))return toast("This team is in a league or tournament. Delete that first.");delete S.teams[id];picked.delete(id);delete S.phones[id];savePhones();persist(id);openTeam=null;render()},
   delComp:id=>{dropShots(S.comps[id],Object.keys(S.comps[id].res));delete S.comps[id];persist(id);openComp=null;render()},
+  mkf:k=>{mkf=k;render()},
   release:k=>{const t=S.teams[openTeam];if(t.squad.some(p=>p.loan&&pkey(p)===k))return toast("This player is on loan. End the loan on the Transfers tab.");t.squad=t.squad.filter(p=>pkey(p)!==k);persist(openTeam);render()},
   reg:i=>{const tid=view==="teams"?openTeam:target;if(!tid)return toast("Create a team first");addToSquad(tid,shown[+i]);if(view==="teams"){const y=scrollY;render();scrollTo(0,y)}else drawResults()},
   match:openMatch,ungoal:i=>{match.sc.splice(+i,1);drawScorers()},
@@ -1022,6 +1031,7 @@ document.addEventListener("submit",e=>{e.preventDefault();if(ro)return;const f=e
 });
 document.addEventListener("input",e=>{if(e.target.dataset.tf)tf[e.target.dataset.tf]=e.target.value;const sk={kname:"name",klegs:"legs",kcup:"cup",kw1:"w1",kw2:"w2",kpre:"pre",ksuper:"sup",ksh:"sh",ksa:"sa",kformat:"format"}[e.target.id];if(sk&&setup){setup[sk]=e.target.value;if(sk==="sup")render()}const k={fq:"q",fpos:"pos",fnat:"nat",fclub:"club"}[e.target.id];if(k){filter[k]=e.target.value;more=60;drawResults()}});
 document.addEventListener("change",e=>{const el=e.target;if(ro)return;
+  if(el.dataset.lst){const t=S.teams[openTeam],p=t?.squad.find(q=>pkey(q)===el.dataset.id);if(!p)return;p.list={...(p.list||{}),[el.dataset.lst]:el.checked};if(!LISTS.some(([k])=>p.list[k]))delete p.list;persist(t.id);const y=scrollY;render();scrollTo(0,y);return}
   if(el.dataset.phone){const v=el.value.replace(/[^0-9+ ()-]/g,"").trim();if(v)S.phones[el.dataset.phone]=v;else delete S.phones[el.dataset.phone];savePhones();render();return}
   if(el.id==="towner"||el.dataset.towner){const t=S.teams[el.dataset.towner||openTeam];t.owner=el.value.trim().slice(0,40);persist(t.id);render();return}
   if(el.dataset.tf){const k=el.dataset.tf;tf[k]=k==="ok"?el.checked:el.value;if(k==="from"||k==="to"){tf.p=tf.p2="";render()}

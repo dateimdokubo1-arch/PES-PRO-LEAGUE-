@@ -81,6 +81,7 @@ table.spend td,table.spend th{text-align:right}table.spend td.tn,table.spend th:
 .dhead{display:flex;gap:12px;align-items:center}.dtitle{display:block;font:800 30px/1 var(--display);letter-spacing:.02em}.dplayers{display:flex;gap:10px;justify-content:center;align-items:flex-start;flex-wrap:wrap}.dpl{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;text-transform:uppercase;font-size:17px;text-align:center;cursor:pointer;padding:0}
 .face.xl{width:132px;height:132px;font-size:40px;border:3px solid rgba(255,255,255,.35)}.dflow2{display:flex;align-items:center;justify-content:center;gap:14px}.dside{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.chev{font:800 26px var(--display);color:#3ce696;font-style:normal}
 .dfee{text-align:center;color:#ffc53d}.dfee b{font:800 30px var(--display)}.dpost .dchips{justify-content:center}.dpost .chip{border-color:rgba(255,255,255,.25);color:#e5efff}.dpost .drel{text-align:center;color:#e5efff}.dact{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}.dpost .darrow{align-self:center;font-size:28px;color:#3ce696}
+.absent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0;padding:10px;border:1px dashed var(--line,#8886);border-radius:8px}.absent small{flex-basis:100%;opacity:.75}
 .ltags{display:flex;justify-content:flex-start;align-items:flex-start;gap:4px;flex-wrap:wrap}.ltag{align-self:flex-start;width:auto;display:inline-block;font:700 11px var(--body);padding:2px 7px;border-radius:99px;background:var(--accent);color:#fff;text-transform:uppercase;letter-spacing:.04em}.ltag.ls{background:#2b7a78}.ltag.ll{background:#8a5a00}.lchk{display:flex;font-size:12px;gap:4px;white-space:nowrap}.offers{list-style:none;padding:0;margin:0;display:grid;gap:10px}.offer{border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:8px;padding:10px;display:grid;gap:8px}.ltag.lo{background:#555;white-space:nowrap;align-self:flex-start}.ltag.lo.accepted{background:#1c7c3a}.ltag.lo.declined,.ltag.lo.withdrawn{background:#9a2b2b}.ltag.lo.countered{background:#8a5a00}#intdlg{width:min(460px,100% - 24px)}#intform{display:flex;flex-direction:column;gap:10px;margin-top:12px}#intform fieldset{border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:8px}.regtag{font:600 12px var(--body);color:var(--accent);font-style:normal}
 .banner{background:var(--panel);border:2px solid var(--danger);border-radius:6px;padding:10px 12px;max-width:none}.banner.open{border-color:var(--accent)}
 .check{flex-direction:row;align-items:center;gap:8px;color:var(--fg)}.acct b{font:800 30px var(--display);letter-spacing:.06em}.rules{margin:8px 0 0;padding-left:20px}.pend{display:flex;flex-direction:column;gap:6px}
@@ -466,7 +467,7 @@ ${ts.length?`<fieldset><legend>Tick the teams taking part</legend>${ts.map(t=>`<
 <p><small>To change a team's logo or players, open the Teams tab. Your setup stays here.</small></p></section>
 <button class="btn primary" data-act="draw">Start ${setup.type}</button>`}
 function matchRow(c,m,res){const h=S.teams[m.h],a=S.teams[m.a],nm=(t,id)=>t?esc(t.name):m.bye?"Bye":id?"Deleted team":"To be decided";
-  const sc=res?`${res.hs} – ${res.as}${m.ko&&res.hs===res.as?`<small>${res.hp}–${res.ap} pens</small>`:""}`:"v";
+  const sc=res?`${res.hs} – ${res.as}${res.abs?`<small>${esc(nameOf(res.abs==="h"?m.h:m.a))} absent</small>`:""}${m.ko&&res.hs===res.as?`<small>${res.hp}–${res.ap} pens</small>`:""}`:"v";
   return`<button class="match" data-act="match" data-id="${m.id}" ${h&&a?"":"disabled"}><span class="side h">${nm(h,m.h)} ${badge(h,"sm")}</span><span class="score ${res?"":"pending"}">${sc}</span><span class="side">${badge(a,"sm")} ${nm(a,m.a)}</span></button>${shotImg(c,m,res)}${res?talkBtn(`m_${c.id}_${m.id}`,`${nameOf(m.h)} ${res.hs} – ${res.as} ${nameOf(m.a)}`):""}`}
 function dedNotes(c,ids,cup){const l=(c.ded||[]).filter(d=>ids.includes(d.t)&&((d.scope==="cup")===cup));return l.length?`<ul class="dednotes">${l.map(d=>`<li><b>−${d.pts} pts</b> ${esc(S.teams[d.t]?.name||"A team")}: ${esc(d.why)}</li>`).join("")}</ul>`:""}
 function tableHTML(c,ids,ms,q=0){return`<div class="scroll"><table class="standings"><thead><tr><th></th><th>Team</th><th>P</th><th>Pts</th><th>GD</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th></tr></thead><tbody>${table(c,ids,ms).map((x,i)=>`<tr class="${i<q?"q":""}"><td>${i+1}</td><td class="tn">${badge(S.teams[x.id],"sm")} ${esc(S.teams[x.id]?.name||"Deleted team")}</td><td>${x.p}</td><td><b>${x.pts}</b>${x.ded?` <small class="neg">(−${x.ded})</small>`:""}</td><td>${x.gf-x.ga}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td>${x.gf}</td><td>${x.ga}</td></tr>`).join("")}</tbody></table></div>${dedNotes(c,ids,isCupTable(c,ms))}`}
@@ -495,7 +496,7 @@ ${isL?seasonTotals(c):""}
 function findMatch(c,id){if(id==="super")return superMatch(c);const f=(c.pre||[]).find(x=>x.id===id);if(f)return{...f,res:c.res[id]};const cm=(c.cm||[]).find(x=>x.id===id);if(cm)return{...cm,res:c.res[id]};for(const r of bracket(c)){const m=r.find(x=>x.id===id);if(m)return m}const m=c.matches.find(x=>x.id===id);return m&&{...m,res:c.res[id]}}
 function openMatch(id){const m=findMatch(S.comps[openComp],id);const r=m.res||{};match={...m,sc:[...(r.sc||[])]};
   $("#sheetbody").innerHTML=`<div class="entry">${["h","a"].map(k=>{const t=S.teams[m[k]],f=k==="h"?"hs":"as";return`<div>${badge(t,"lg")}<b>${esc(t.name)}</b><input type="number" min="0" max="99" inputmode="numeric" id="${f}" value="${r[f]??0}" aria-label="${esc(t.name)} goals"><select data-scorer="${k}" id="sc-${k}" aria-label="Add scorer for ${esc(t.name)}"><option value="">+ Add scorer</option>${t.squad.map((p,i)=>`<option value="${i}">${p.no}. ${esc(p.n)}</option>`).join("")}</select><ul data-list="${k}"></ul></div>`}).join("")}</div>
-  ${m.ko?`<div class="row pens"><span>Penalties, if level</span><input type="number" min="0" id="hp" value="${r.hp??0}" aria-label="Home penalties"><input type="number" min="0" id="ap" value="${r.ap??0}" aria-label="Away penalties"></div>`:""}${ratingInputs(m,r)}${ro?"":`<label>Match score picture (optional)<input type="file" id="shotfile" accept="image/*"></label>`}${shotImg(S.comps[openComp],m,m.res)}${r.shot&&!ro?`<label class="chip"><input type="checkbox" id="shotdel"> Remove this picture</label>`:""}<p class="warn" id="err" hidden></p>`;loadShots($("#sheetbody"));
+  ${m.ko?`<div class="row pens"><span>Penalties, if level</span><input type="number" min="0" id="hp" value="${r.hp??0}" aria-label="Home penalties"><input type="number" min="0" id="ap" value="${r.ap??0}" aria-label="Away penalties"></div>`:""}${ratingInputs(m,r)}${ro?"":`<div class="absent"><span>A team did not show up?</span><button type="button" class="btn" data-act="absent" data-id="h">${esc(S.teams[m.h].name)} absent</button><button type="button" class="btn" data-act="absent" data-id="a">${esc(S.teams[m.a].name)} absent</button><small>The other team is awarded a 3 – 0 win (3 points, 3 goals).</small></div>`}${ro?"":`<label>Match score picture (optional)<input type="file" id="shotfile" accept="image/*"></label>`}${shotImg(S.comps[openComp],m,m.res)}${r.shot&&!ro?`<label class="chip"><input type="checkbox" id="shotdel"> Remove this picture</label>`:""}<p class="warn" id="err" hidden></p>`;loadShots($("#sheetbody"));
   $("#clear").hidden=!m.res;drawScorers();document.querySelector('[data-act=saveMatch]').hidden=ro;$("#sheet").showModal();if(ro){$("#clear").hidden=true;lockView($("#sheetbody"))}}
 function drawScorers(){const assist=(g,i)=>`<select data-assist="${i}" id="as-${i}" aria-label="Assist for ${esc(g.n)}'s goal"><option value="">No assist</option>${S.teams[g.t].squad.filter(p=>pkey(p)!==g.k).map(p=>`<option value="${esc(pkey(p))}" ${g.ak===pkey(p)?"selected":""}>Assist: ${esc(p.n)}</option>`).join("")}${g.ak&&!S.teams[g.t].squad.some(p=>pkey(p)===g.ak)?`<option value="${esc(g.ak)}" selected>Assist: ${esc(g.a)}</option>`:""}</select>`;["h","a"].forEach(k=>$(`[data-list="${k}"]`).innerHTML=match.sc.map((g,i)=>g.t===match[k]?`<li>${whoS(g.n,g.t,g.k)} <button type="button" class="link" data-act="ungoal" data-id="${i}" aria-label="Remove goal">✕</button>${assist(g,i)}</li>`:"").join(""))}
 async function saveMatch(){const mt=match,c=S.comps[openComp],hs=Math.max(0,parseInt($("#hs").value)||0),as=Math.max(0,parseInt($("#as").value)||0),res={hs,as,h:match.h,a:match.a,sc:match.sc};
@@ -637,11 +638,11 @@ function dealCard(m){const T={transfer:"Transfer",loan:"Loan",swap:"Swap",free:"
 <div class="dplayers">${pl}</div><div class="dflow2"><span class="dside">${A}<small>${esc(m.aName)}</small></span><i class="chev">»»</i><span class="dside">${B}<small>${esc(m.bName)}</small></span></div>
 <div class="dfee"><b>${fee}</b>${m.v!==2?"":m.type==="swap"?"":" "+(m.type==="loan"?"loan fee":"fee")}</div><div class="dchips">${chips}</div>
 ${m.release?`<p class="drel">Released by ${esc(m.bName)}: <button type="button" class="link" data-act="profile" data-id="${esc(m.release.k)}">${esc(m.release.n)}</button>, now a free agent</p>`:""}
-<div class="dact">${talkBtn("t_"+m.id,`Transfer: ${m.players.map(x=>x.n).join(" and ")}, ${m.aName} → ${m.bName}`)}<button type="button" class="link" data-act="dealImg" data-id="${m.id}">Save as picture</button></div></article>`}
+<div class="dact">${talkBtn("t_"+m.id,`Transfer: ${m.players.map(x=>x.n).join(" and ")}, ${m.aName} → ${m.bName}`)}<button type="button" class="link" data-act="dealImg" data-id="${m.id}">Save as picture</button><span class="editonly">${delBtn("undoMove",m.id,"Delete this deal")}</span></div></article>`}
 function historyHTML(){const all=[...S.moves].reverse(),list=all.filter(m=>hf==="all"||m.type===hf),by={};list.forEach(m=>(by[isoOfMove(m)||"x"]??=[]).push(m));
   const keys=Object.keys(by).sort().reverse();
   return`<h2>Deal history <small>${all.length}</small></h2><div class="chips tabs">${[["all","All"],["transfer","Transfers"],["loan","Loans"],["swap","Swaps"],["free","Free agents"]].map(([k,l])=>`<button class="btn ${hf===k?"primary":""}" data-act="hfPick" data-id="${k}" aria-pressed="${hf===k}">${l}</button>`).join("")}</div>
-${keys.length?keys.map(w=>`<h3 class="dwin">${w==="x"?"Earlier deals":"Window of "+niceDate(w)} <small>${by[w].length} deal${by[w].length>1?"s":""} · ${money(by[w].filter(m=>m.status==="done"&&m.v===2).reduce((x,m)=>x+(m.type==="swap"?2*SWAP_FEE:m.fee),0))} paid</small></h3><div class="dgrid">${by[w].map(dealCard).join("")}</div>`).join("")+`<p>${delBtn("undoMove","x","Undo last completed deal")}</p>`:`<p class="empty-note">No deals yet.</p>`}`}
+${keys.length?keys.map(w=>`<h3 class="dwin">${w==="x"?"Earlier deals":"Window of "+niceDate(w)} <small>${by[w].length} deal${by[w].length>1?"s":""} · ${money(by[w].filter(m=>m.status==="done"&&m.v===2).reduce((x,m)=>x+(m.type==="swap"?2*SWAP_FEE:m.fee),0))} paid</small></h3><div class="dgrid">${by[w].map(dealCard).join("")}</div>`).join(""):`<p class="empty-note">No deals yet.</p>`}`}
 function tfFail(t){const e=$("#tferr");e.textContent=t;e.hidden=false}
 function shirt(t,p){let no=p.no||1;while(t.squad.some(q=>q.no===no))no=no%99+1;return{...p,no}}
 const hasP=(t,k)=>t.squad.some(q=>pkey(q)===k);
@@ -678,14 +679,15 @@ function confirmPay(id){const m=S.moves.find(x=>x.id===id),A=S.teams[m.a],B=S.te
 function endLoan(k){const B=Object.values(S.teams).find(t=>t.squad.some(p=>p.loan&&pkey(p)===k));if(!B)return;const p=B.squad.find(q=>q.loan&&pkey(q)===k),m=S.moves.find(x=>x.id===p.loan.move),A=S.teams[p.loan.from];
   if(!A)return toast("The owning team no longer exists");
   B.squad=B.squad.filter(x=>x!==p);if(!hasP(A,k))A.squad.push(shirt(A,{...(m?m.before[0]:{...p,loan:undefined})}));if(m){m.returned=true;persist("moves")}persist(A.id);persist(B.id);render();toast(p.n+" returned to "+A.name)}
-function undoMove(){const m=[...S.moves].reverse().find(x=>x.v===2&&x.status==="done");if(!m)return toast("There's no completed deal to undo");if(m.returned||m.paidOut)return toast(m.paidOut?"The club has already been paid for that deal":"That loan has already ended");
-  const A=S.teams[m.a],B=S.teams[m.b];if((m.a&&!A)||!B)return toast("One of those teams has been deleted");
-  if(!hasP(B,m.players[0].k)||(m.type==="swap"&&!hasP(A,m.players[1].k)))return toast("The players have since left those squads");
-  B.squad=B.squad.filter(q=>pkey(q)!==m.players[0].k);
-  if(m.type==="swap"){A.squad=A.squad.filter(q=>pkey(q)!==m.players[1].k);B.squad.push(shirt(B,m.before[1]))}
-  if(A)A.squad.push(shirt(A,m.before[0]));
-  if(m.relp&&!ownerOf(pkey(m.relp)))B.squad.push(shirt(B,m.relp));
-  S.moves.splice(S.moves.indexOf(m),1);[A,B].forEach(t=>t&&persist(t.id));persist("moves");render();toast("Deal undone. Refund the money if it was paid.")}
+function undoMove(id){const m=S.moves.find(x=>x.id===id&&x.v===2);if(!m)return toast("That deal was not found");
+  const A=S.teams[m.a],B=S.teams[m.b],k0=m.players[0].k;let note="";
+  if(B)B.squad=B.squad.filter(q=>pkey(q)!==k0);
+  if(m.type==="swap"){if(A)A.squad=A.squad.filter(q=>pkey(q)!==m.players[1].k);if(B&&m.before?.[1]&&!ownerOf(m.players[1].k))B.squad.push(shirt(B,m.before[1]))}
+  if(A&&m.before?.[0]&&!A.squad.some(q=>pkey(q)===k0)&&!ownerOf(k0))A.squad.push(shirt(A,m.before[0]));
+  if(B&&m.relp&&!ownerOf(pkey(m.relp)))B.squad.push(shirt(B,m.relp));
+  if(m.offer&&window.LeagueDeals?.respond){const o=(typeof offers!=="undefined"?offers:[]).find(q=>q.id===m.offer);if(o&&o.status==="done")window.LeagueDeals.respond(o,"accepted")}
+  if(m.paidOut||m.status==="done")note=" Refund the money if it was already paid.";
+  S.moves.splice(S.moves.indexOf(m),1);[A,B].forEach(t=>t&&persist(t.id));persist("moves");render();toast("Deal deleted. Spending was recalculated."+note)}
 
 /* ratings, contacts, records */
 function ratingList(ms){const R={};ms.forEach(m=>(m.res.rt||[]).forEach(x=>{const r=R[x.k]??={k:x.k,n:x.n,t:x.t,sum:0,c:0};r.sum+=x.v;r.c++;r.t=x.t}));
@@ -972,6 +974,12 @@ function tile(x,p,img,px,py,w,h,names=true){x.save();x.beginPath();x.roundRect(p
     x.fillStyle="rgba(255,255,255,.14)";x.beginPath();x.arc(px+w/2,py+h*.34,w*.2,0,7);x.fill();x.beginPath();x.ellipse(px+w/2,py+h*.98,w*.44,h*.42,0,Math.PI,0);x.fill();fit(x,code(p.n),px+w/2,py+h*.6,w-20,w*.32,800,"#fff","center")}
   if(names){const g2=x.createLinearGradient(0,py+h*.72,0,py+h);g2.addColorStop(0,"rgba(0,0,0,0)");g2.addColorStop(1,"rgba(0,0,0,.82)");x.fillStyle=g2;x.fillRect(px,py+h*.72,w,h*.28);fit(x,p.n.toUpperCase(),px+w/2,py+h-10,w-14,Math.max(16,w*.1),800,"#fff","center")}
   x.restore();x.strokeStyle="rgba(255,255,255,.35)";x.lineWidth=3;x.beginPath();x.roundRect(px,py,w,h,14);x.stroke()}
+function cutout(x,p,img,px,py,w,h){const o=document.createElement("canvas");o.width=w;o.height=h;const y=o.getContext("2d");
+  if(img){const k=Math.max(w/img.width,(h*.86)/img.height);y.drawImage(img,(w-img.width*k)/2,0,img.width*k,img.height*k)}
+  else{const c=kitColor(p);let g=y.createLinearGradient(0,0,0,h);g.addColorStop(0,shade(c,.25));g.addColorStop(1,shade(c,-.45));y.fillStyle=g;y.beginPath();y.arc(w/2,h*.27,w*.17,0,7);y.fill();y.beginPath();y.moveTo(w*.12,h);y.quadraticCurveTo(w*.14,h*.46,w/2,h*.46);y.quadraticCurveTo(w*.86,h*.46,w*.88,h);y.closePath();y.fill();
+    y.fillStyle="rgba(255,255,255,.9)";y.font=`800 ${w*.16}px "Barlow Condensed","Arial Narrow",sans-serif`;y.textAlign="center";y.fillText(code(p.n),w/2,h*.72)}
+  y.globalCompositeOperation="destination-in";const m=y.createLinearGradient(0,0,0,h);m.addColorStop(0,"#000");m.addColorStop(.62,"#000");m.addColorStop(.9,"rgba(0,0,0,.0)");y.fillStyle=m;y.fillRect(0,0,w,h);
+  x.save();x.shadowColor="rgba(0,0,0,.55)";x.shadowBlur=18;x.drawImage(o,px,py);x.restore()}
 async function dealCanvas(m){const W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d"),A=S.teams[m.a],Bt=S.teams[m.b];
   try{await Promise.all([document.fonts.load(FONT(800,60)),document.fonts.load(FONT(600,30))])}catch(e){}
   let g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#0a2a63");g.addColorStop(1,"#05363c");x.fillStyle=g;x.fillRect(0,0,W,H);
@@ -995,14 +1003,14 @@ async function champCanvas(c,tid,kind){const t=S.teams[tid],[label,tk]=CP_KIND[k
   for(let i=0;i<220;i++){x.fillStyle=rgba(shade(col,.45),.15+rnd()*.7);x.beginPath();x.arc(rnd()*W,rnd()*H,.8+rnd()*2.8,0,7);x.fill()}
   const sq=t.squad.filter(p=>!p.loan).sort((a,b)=>"FMDG".indexOf(a.pos)-"FMDG".indexOf(b.pos)).slice(0,23),[crestImg,trophy]=await Promise.all([loadImg(t.logo),loadImg(ART[tk])]),imgs=await Promise.all(sq.map(p=>loadImg(photoOf(pkey(p)))));
   const N=sq.length;let rows=[];if(N){let r=N<=3?1:N<=8?2:N<=14?3:N<=20?4:5,a=Math.floor((N-r*(r-1)/2)/r);while(a<1&&r>1){r--;a=Math.floor((N-r*(r-1)/2)/r)}rows=Array.from({length:r},(_,i)=>a+i);let rem=N-rows.reduce((q,v)=>q+v,0);for(let i=r-1;rem>0;i=(i-1+r)%r,rem--)rows[i]++}
-  if(N){const m=Math.max(...rows),tw=Math.min(260,Math.floor(W*.97/(m*.94))),th=Math.round(tw*1.12),top=350,avail=H-85-top,step=rows.length>1?Math.min(th*.86,(avail-th)/(rows.length-1)):0,y0=top+Math.max(0,(avail-(th+step*(rows.length-1)))/2);let i=0;
-    rows.forEach((n,ri)=>{const sx=tw*.94,x0=(W-((n-1)*sx+tw))/2;for(let j=0;j<n;j++,i++)tile(x,sq[i],imgs[i],x0+j*sx,y0+ri*step,tw,th)})}
-  const bar=x.createLinearGradient(0,0,0,370);bar.addColorStop(0,"rgba(0,0,0,.55)");bar.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=bar;x.fillRect(0,0,W,370);
-  x.fillStyle="#ffc53d";x.beginPath();x.moveTo(64,112);x.lineTo(72,58);x.lineTo(100,88);x.lineTo(124,46);x.lineTo(148,88);x.lineTo(176,58);x.lineTo(184,112);x.closePath();x.fill();
+  if(N){const m=Math.max(...rows),tw=Math.min(270,Math.floor(W*1.02/(m*.86))),th=Math.round(tw*1.15),top=330,avail=H-70-top,step=rows.length>1?Math.min(th*.86,(avail-th)/(rows.length-1)):0,y0=top+Math.max(0,(avail-(th+step*(rows.length-1)))/2);let i=0;
+    rows.forEach((n,ri)=>{const sx=tw*.86,x0=(W-((n-1)*sx+tw))/2;for(let j=0;j<n;j++,i++)cutout(x,sq[i],imgs[i],x0+j*sx,y0+ri*step,tw,th)});
+    i=0;rows.forEach((n,ri)=>{const sx=tw*.86,x0=(W-((n-1)*sx+tw))/2;for(let j=0;j<n;j++,i++){const nmz=sq[i].n.split(" ").slice(-1)[0].toUpperCase();x.shadowColor="rgba(0,0,0,.9)";x.shadowBlur=8;fit(x,nmz,x0+j*sx+tw/2,y0+ri*step+th*.86,tw*.84,Math.max(16,tw*.1),800,"#fff","center");x.shadowBlur=0}})}
+  
   const nm=t.name.toUpperCase(),words=nm.split(" "),two=nm.length>13&&words.length>1,cut=two?Math.ceil(words.length/2):0,lines=two?[words.slice(0,cut).join(" "),words.slice(cut).join(" ")]:[nm];
-  x.shadowColor="rgba(0,0,0,.7)";x.shadowBlur=14;lines.forEach((ln,i)=>{let sz=two?104:150;x.fillStyle="#fff";x.textAlign="left";do{x.font=`italic 800 ${sz}px "Barlow Condensed","Arial Narrow",sans-serif`}while(x.measureText(ln).width>640&&--sz>40);x.fillText(ln,60,(two?200:230)+i*92)});x.shadowBlur=0;
-  fit(x,(label+" · "+c.name).toUpperCase(),60,325,680,34,800,"#ffc53d");
-  if(trophy)contain(x,trophy,730,40,200,260);crest(x,t,crestImg,960,40,190);
+  x.shadowColor="rgba(0,0,0,.7)";x.shadowBlur=14;lines.forEach((ln,i)=>{let sz=two?104:150;x.fillStyle="#fff";x.textAlign="left";do{x.font=`italic 800 ${sz}px "Barlow Condensed","Arial Narrow",sans-serif`}while(x.measureText(ln).width>640&&--sz>40);x.fillText(ln,60,(two?170:200)+i*100)});x.shadowBlur=0;
+  fit(x,(label+" · "+c.name).toUpperCase(),62,(two?300:290),680,34,800,"#ffc53d");
+  crest(x,t,crestImg,950,45,200);
   g=x.createRadialGradient(W/2,H/2,H*.28,W/2,H/2,H*.8);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.6)");x.fillStyle=g;x.fillRect(0,0,W,H);
   g=x.createLinearGradient(0,H-80,0,H);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.85)");x.fillStyle=g;x.fillRect(0,H-80,W,80);
   fit(x,"PES PRO LEAGUE",W/2,H-24,900,28,800,"rgba(255,255,255,.85)","center");return cv}
@@ -1229,6 +1237,7 @@ const acts={
   reg:i=>{const tid=view==="teams"?openTeam:target;if(!tid)return toast("Create a team first");addToSquad(tid,shown[+i]);if(view==="teams"){const y=scrollY;render();scrollTo(0,y)}else drawResults()},
   match:openMatch,ungoal:i=>{match.sc.splice(+i,1);drawScorers()},
   saveMatch,closeSheet:()=>$("#sheet").close(),
+  absent:k=>{const c=S.comps[openComp],mt=match;if(!mt)return;if(mt.res&&!confirm("This replaces the existing result with a 3 – 0 walkover. Continue?"))return;dropShots(c,[mt.id]);c.res[mt.id]={hs:k==='h'?0:3,as:k==='a'?0:3,h:mt.h,a:mt.a,sc:[],rt:[],abs:k,at:Date.now()};persist(c.id);$("#sheet").close();render();toast(nameOf(k==='h'?mt.h:mt.a)+" marked absent. "+nameOf(k==='h'?mt.a:mt.h)+" awarded 3 – 0.")},
   clearMatch:()=>{const c=S.comps[openComp];dropShots(c,[match.id]);delete c.res[match.id];persist(c.id);$("#sheet").close();render()},
   startKo:()=>{const c=S.comps[openComp];c.ko=groupQualifiers(c);Object.keys(c.res).forEach(k=>{if(k[0]==="k"&&/^k\d+_/.test(k))delete c.res[k]});persist(c.id);render()},
   share:()=>{const t=shareText(S.comps[openComp]);navigator.clipboard.writeText(t).then(()=>toast("Copied. Paste it into WhatsApp."),()=>{$("#sharebox").value=t;$("#sharedlg").showModal();$("#sharebox").select()})},

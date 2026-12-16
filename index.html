@@ -75,6 +75,12 @@ table.spend td,table.spend th{text-align:right}table.spend td.tn,table.spend th:
 .dednotes{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:4px;font-size:13px}.neg{color:var(--danger);font-weight:700}
 .nlist{padding-left:18px;display:flex;flex-direction:column;gap:8px}#noticedlg{width:min(460px,100% - 24px)}.rel,.donenote{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:6px;padding:8px 10px;margin:8px 0}.rel p,.donenote{margin:0 0 6px}
 .ltag.lo.done{background:#1f7a3c}
+.cpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}.cposter{display:flex;flex-direction:column;gap:6px;min-height:60px}.cposter img{width:100%;height:auto;border-radius:8px;cursor:pointer;display:block}
+.dpost{position:relative;overflow:hidden;background:linear-gradient(160deg,#0a2a63,#05363c);color:#fff;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0;border:1px solid rgba(255,255,255,.12)}.dpost::before{content:"»";position:absolute;right:6px;top:34%;font:800 190px/1 var(--display);color:rgba(60,230,150,.13);pointer-events:none}
+.dpost.wait{border-top:4px solid #ffc53d}.dpost.done{border-top:4px solid #3ce696}.dpost .link,.dpost .who{color:#7fe3ff}.dpost small{color:#b9cdea}
+.dhead{display:flex;gap:12px;align-items:center}.dtitle{display:block;font:800 30px/1 var(--display);letter-spacing:.02em}.dplayers{display:flex;gap:10px;justify-content:center;align-items:flex-start;flex-wrap:wrap}.dpl{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;text-transform:uppercase;font-size:17px;text-align:center;cursor:pointer;padding:0}
+.face.xl{width:132px;height:132px;font-size:40px;border:3px solid rgba(255,255,255,.35)}.dflow2{display:flex;align-items:center;justify-content:center;gap:14px}.dside{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.chev{font:800 26px var(--display);color:#3ce696;font-style:normal}
+.dfee{text-align:center;color:#ffc53d}.dfee b{font:800 30px var(--display)}.dpost .dchips{justify-content:center}.dpost .chip{border-color:rgba(255,255,255,.25);color:#e5efff}.dpost .drel{text-align:center;color:#e5efff}.dact{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}.dpost .darrow{align-self:center;font-size:28px;color:#3ce696}
 .ltags{display:flex;justify-content:flex-start;align-items:flex-start;gap:4px;flex-wrap:wrap}.ltag{align-self:flex-start;width:auto;display:inline-block;font:700 11px var(--body);padding:2px 7px;border-radius:99px;background:var(--accent);color:#fff;text-transform:uppercase;letter-spacing:.04em}.ltag.ls{background:#2b7a78}.ltag.ll{background:#8a5a00}.lchk{display:flex;font-size:12px;gap:4px;white-space:nowrap}.offers{list-style:none;padding:0;margin:0;display:grid;gap:10px}.offer{border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:8px;padding:10px;display:grid;gap:8px}.ltag.lo{background:#555;white-space:nowrap;align-self:flex-start}.ltag.lo.accepted{background:#1c7c3a}.ltag.lo.declined,.ltag.lo.withdrawn{background:#9a2b2b}.ltag.lo.countered{background:#8a5a00}#intdlg{width:min(460px,100% - 24px)}#intform{display:flex;flex-direction:column;gap:10px;margin-top:12px}#intform fieldset{border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:8px}.regtag{font:600 12px var(--body);color:var(--accent);font-style:normal}
 .banner{background:var(--panel);border:2px solid var(--danger);border-radius:6px;padding:10px 12px;max-width:none}.banner.open{border-color:var(--accent)}
 .check{flex-direction:row;align-items:center;gap:8px;color:var(--fg)}.acct b{font:800 30px var(--display);letter-spacing:.06em}.rules{margin:8px 0 0;padding-left:20px}.pend{display:flex;flex-direction:column;gap:6px}
@@ -390,6 +396,7 @@ function render(){
   loadShots(m);
   if(view==="transfers")paintDeals();
   if(view==="cups")setTimeout(showNotices,300);
+  fillPosters();
 }
 function teamList(){const ts=Object.values(S.teams);return`
 <section class="panel"><h2>Create a team</h2>
@@ -467,10 +474,12 @@ function fixtures(c,ms,pre="r"){const rs=[...new Set(ms.map(m=>m.r))].sort((a,b)
 const dedPanel=c=>ro?"":`<section class="panel"><h2>Points deductions</h2><p>Take points off a team that broke the rules. The deduction shows under the table.</p><div class="filters"><label>Team<select id="ded-t">${c.teams.map(i=>`<option value="${i}">${esc(S.teams[i]?.name||"")}</option>`).join("")}</select></label><label>Points<input type="number" id="ded-p" min="1" max="30" value="3"></label>${c.cm?.length?`<label>Table<select id="ded-s"><option value="league">League</option><option value="cup">League cup</option></select></label>`:""}<label class="grow">Reason<input id="ded-w" maxlength="80" placeholder="e.g. Played a late fixture"></label></div><p><button class="btn primary" data-act="dedAdd" data-id="${c.id}">Deduct points</button></p>${(c.ded||[]).length?`<ul class="dednotes">${c.ded.map(d=>`<li><b>−${d.pts}</b> ${esc(S.teams[d.t]?.name||"")} (${d.scope==="cup"?"League cup":"League"}): ${esc(d.why)} <button class="link" data-act="dedDel" data-id="${c.id}:${d.id}">Remove</button></li>`).join("")}</ul>`:""}</section>`;
 function compPage(c){const br=bracket(c),isL=c.format==="league";let champ=isL?null:br.champion;if(isL&&c.matches.every(m=>c.res[m.id]))champ=table(c,c.teams,c.matches)[0].id;
   const done=c.format==="groups"&&c.matches.every(m=>c.res[m.id]);const stale=c.format==="groups"&&c.ko&&(!done||groupQualifiers(c).join()!==c.ko.join());
+  const swin=superMatch(c)?.res?((r=>r.hs>r.as||(r.hs===r.as&&r.hp>r.ap)?c.sc.h:c.sc.a)(superMatch(c).res)):null,wins=[[swin,"super"],[champ,isL?"league":"champ"],[isL?br.champion:null,"cup"]].filter(([i])=>i&&S.teams[i]);
   const banner=(id,label)=>id&&S.teams[id]?`<div class="champ">${badge(S.teams[id],"lg")}<span><small>${label}</small><b>${esc(S.teams[id].name)}</b></span></div>`:"";
   const rounds=br.map((r,i)=>`${dayHead(c,"k"+i,roundName(r.length))}${r.map(m=>matchRow(c,m,m.res)).join("")}`).join("");
   return`<button class="link" data-act="backComps">← Home</button><div class="title-row"><h1>${esc(c.name)}</h1><button class="btn" data-act="share">Copy results for WhatsApp</button></div>
-${ballonBanner(c)}${banner(superMatch(c)?.res?((r=>r.hs>r.as||(r.hs===r.as&&r.hp>r.ap)?c.sc.h:c.sc.a)(superMatch(c).res)):null,"Super cup winners")}${banner(champ,isL?"League champions":"Champions")}${isL?banner(br.champion,"League cup winners"):""}
+${ballonBanner(c)}${banner(swin,"Super cup winners")}${banner(champ,isL?"League champions":"Champions")}${isL?banner(br.champion,"League cup winners"):""}
+${wins.length?`<section class="panel"><h2>Champion posters</h2><div class="cpgrid">${wins.map(([i,k])=>`<div class="cposter" data-cposter="${c.id}:${i}:${k}"><button class="btn" data-act="champPoster" data-id="${c.id}:${i}:${k}">Make the poster</button></div>`).join("")}</div></section>`:""}
 ${sponsorSection(c)}
 <p><a href="#awards">See the awards and trophies for this competition</a></p>
 ${seasonPanel(c)}
@@ -620,12 +629,15 @@ function spendHTML(){const ms=done(),wins=[...new Set([...windowDates().filter(d
   const list=Object.values(rows).sort((a,b)=>b.total-a.total),sum=k=>list.reduce((x,r)=>x+r[k],0),wait=S.moves.filter(m=>m.status==="pending"&&isoOfMove(m)===winSel).length;
   return`<section class="panel"><h2>Money spent in each window</h2><div class="chips tabs">${wins.map(d=>`<button class="btn ${d===winSel?"primary":""}" data-act="winPick" data-id="${d}" aria-pressed="${d===winSel}">${niceDate(d)}</button>`).join("")}</div>
 ${list.length?`<div class="scroll"><table class="standings spend"><thead><tr><th>Club</th><th>Transfers</th><th>Loans</th><th>Swaps</th><th>Free agents</th><th>Total</th></tr></thead><tbody>${list.map(r=>`<tr><td class="tn">${badge(S.teams[r.id],"sm")} ${esc(S.teams[r.id]?.name||"")}</td>${TY.map(k=>`<td>${r[k]?money(r[k]):"-"}</td>`).join("")}<td><b>${money(r.total)}</b></td></tr>`).join("")}<tr class="tot"><td>All clubs</td>${TY.map(k=>`<td>${sum(k)?money(sum(k)):"-"}</td>`).join("")}<td><b>${money(sum("total"))}</b></td></tr></tbody></table></div>`:`<p class="empty-note">No paid deals in this window yet.</p>`}${wait?`<p><small>${wait} deal${wait>1?"s":""} in this window ${wait>1?"are":"is"} waiting for payment and not counted yet.</small></p>`:""}</section>`}
-function dealCard(m){const T={transfer:"Transfer",loan:"Loan",swap:"Swap",free:"Free agent"}[m.type]||"Deal",st=m.status==="pending"?["Registered, awaiting payment","wait"]:m.type==="loan"&&m.returned?["Loan ended","end"]:["Done deal","done"],A=tm(m.a,m.aName),B=tm(m.b,m.bName);
-  const P=m.players.map(x=>`<span class="dplayer">${faceK(x.k,x.n,"sm")}${who(x.n,"",x.k)}</span>`).join(m.type==="swap"?`<span class="darrow">⇄</span>`:"");
-  const chips=m.v!==2?`<span class="chip">Earlier test deal, not counted</span>`:m.type==="swap"?`<span class="chip">₦500 from each club</span><span class="chip">₦1,000 to the league</span>`:`<span class="chip"><b>${money(m.fee)}</b> paid</span>${m.payee?`<span class="chip">${money(m.clubAmt)} to ${esc(m.aName)}</span><span class="chip">${money(m.league)} to the league</span>`:`<span class="chip">All to the league</span>`}`;
-  return`<article class="dcard ${st[1]}"><header><span class="tag">${T}</span><span class="dstat">${st[0]}</span><small>${esc(m.date)}</small></header>
-<div class="dmain">${P}</div><div class="dflow">${A}<span class="darrow">${m.type==="swap"?"⇄":"→"}</span>${B}</div><div class="dchips">${chips}</div>
-${m.release?`<p class="drel">Released by ${esc(m.bName)}: <b>${who(m.release.n,"",m.release.k)}</b>, now a free agent</p>`:""}${talkBtn("t_"+m.id,`Transfer: ${m.players.map(x=>x.n).join(" and ")}, ${m.aName} → ${m.bName}`)}</article>`}
+function dealCard(m){const T={transfer:"Transfer",loan:"Loan",swap:"Swap",free:"Free agent"}[m.type]||"Deal",st=m.status==="pending"?["Registered, awaiting payment","wait"]:m.type==="loan"&&m.returned?["Loan ended","end"]:["Completed","done"];
+  const A=badge(teamOf(m.a,m.aName),"lg"),B=badge(teamOf(m.b,m.bName),"lg");
+  const pl=m.players.map(x=>`<button type="button" class="dpl" data-act="profile" data-id="${esc(x.k)}">${faceK(x.k,x.n,"xl")}<b>${esc(x.n)}</b></button>`).join(m.type==="swap"?`<span class="darrow">⇄</span>`:"");
+  const fee=m.v!==2?"Earlier test deal":m.type==="swap"?"₦500 each":money(m.fee),chips=m.v!==2?"":m.type==="swap"?`<span class="chip">₦1,000 to the league</span>`:m.payee?`<span class="chip">${money(m.clubAmt)} to ${esc(m.aName)}</span><span class="chip">${money(m.league)} to the league</span>`:`<span class="chip">All to the league</span>`;
+  return`<article class="dpost ${st[1]}"><div class="dhead"><span>${B}</span><div><b class="dtitle">DONE DEAL</b><small>${T} · ${esc(m.date)} · ${st[0]}</small></div></div>
+<div class="dplayers">${pl}</div><div class="dflow2"><span class="dside">${A}<small>${esc(m.aName)}</small></span><i class="chev">»»</i><span class="dside">${B}<small>${esc(m.bName)}</small></span></div>
+<div class="dfee"><b>${fee}</b>${m.v!==2?"":m.type==="swap"?"":" "+(m.type==="loan"?"loan fee":"fee")}</div><div class="dchips">${chips}</div>
+${m.release?`<p class="drel">Released by ${esc(m.bName)}: <button type="button" class="link" data-act="profile" data-id="${esc(m.release.k)}">${esc(m.release.n)}</button>, now a free agent</p>`:""}
+<div class="dact">${talkBtn("t_"+m.id,`Transfer: ${m.players.map(x=>x.n).join(" and ")}, ${m.aName} → ${m.bName}`)}<button type="button" class="link" data-act="dealImg" data-id="${m.id}">Save as picture</button></div></article>`}
 function historyHTML(){const all=[...S.moves].reverse(),list=all.filter(m=>hf==="all"||m.type===hf),by={};list.forEach(m=>(by[isoOfMove(m)||"x"]??=[]).push(m));
   const keys=Object.keys(by).sort().reverse();
   return`<h2>Deal history <small>${all.length}</small></h2><div class="chips tabs">${[["all","All"],["transfer","Transfers"],["loan","Loans"],["swap","Swaps"],["free","Free agents"]].map(([k,l])=>`<button class="btn ${hf===k?"primary":""}" data-act="hfPick" data-id="${k}" aria-pressed="${hf===k}">${l}</button>`).join("")}</div>
@@ -633,7 +645,7 @@ ${keys.length?keys.map(w=>`<h3 class="dwin">${w==="x"?"Earlier deals":"Window of
 function tfFail(t){const e=$("#tferr");e.textContent=t;e.hidden=false}
 function shirt(t,p){let no=p.no||1;while(t.squad.some(q=>q.no===no))no=no%99+1;return{...p,no}}
 const hasP=(t,k)=>t.squad.some(q=>pkey(q)===k);
-function completeMove(){const wi=winInfo(),of=tf.offer?offers.find(x=>x.id===tf.offer):null;if(!(wi.state==="open"||(wi.state==="grace"&&of&&(of.acc||of.at||0)<=wi.wend)))return tfFail("The transfer window is closed. A deal accepted before the deadline can be registered within 24 hours of it.");
+function completeMove(){const wi=winInfo(),of=tf.offer?offers.find(x=>x.id===tf.offer):null;if(tf.offer&&of&&of.status!=="accepted")return tfFail(of.status==="withdrawn"?(of.fn||"The buying club")+" withdrew from this deal. It can't be registered.":"This offer is no longer an accepted deal.");if(!(wi.state==="open"||(wi.state==="grace"&&of&&(of.acc||of.at||0)<=wi.wend)))return tfFail("The transfer window is closed. A deal accepted before the deadline can be registered within 24 hours of it.");
   const{type}=tf,free=type==="free",swap=type==="swap",A=free?null:S.teams[tf.from],B=S.teams[tf.to];
   if(!B||(!free&&!A)||A===B)return tfFail("Pick two different teams. A "+type+" needs both.");
   const p=free?freeAgents().find(x=>plabel(x)===tf.p):A.squad.find(x=>pkey(x)===tf.p),p2=swap?B.squad.find(x=>pkey(x)===tf.p2):null;
@@ -782,7 +794,7 @@ function contacts(){const ts=Object.values(S.teams).filter(isClub);if(!ts.length
   return`<h2>Team contacts</h2><div class="scroll"><table class="contacts"><thead><tr><th>Team</th><th>Owner</th><th>Phone number</th><th></th></tr></thead><tbody>${ts.map(t=>`<tr><td>${badge(t,"sm")} ${esc(t.name)}</td><td><input id="ow-${t.id}" data-towner="${t.id}" value="${esc(t.owner||"")}" maxlength="40" aria-label="Owner of ${esc(t.name)}"></td><td><input type="tel" id="ph-${t.id}" data-phone="${t.id}" value="${esc(S.phones[t.id]||"")}" placeholder="0803 000 0000" aria-label="Phone number for ${esc(t.name)}" maxlength="24"></td><td>${S.phones[t.id]?`<button class="btn" data-act="copyPhone" data-id="${t.id}">Copy</button>`:""}</td></tr>`).join("")}</tbody></table></div><p class="count">${window.HOSTED?"Everyone who signs in can see owner names and phone numbers.":"Only you can see these numbers."}</p>`}
 let phoneRef=null,phoneChain=Promise.resolve();
 function savePhones(){if(ro)return;local();if(phoneRef)phoneChain=phoneChain.then(()=>phoneRef.set({v:{...S.phones}})).then(()=>note("Saved to your account"),()=>note("Saved in this browser only"))}
-const VIEW_ACTS=["openTeam","backTeams","openComp","backComps","profile","closeProfile","share","closeSheet","match","start","cancelSetup","tftype","follow","copyPhone","newsFor","openNews","openSeason","imgDay","imgTable","imgAwards","imgShare","imgSave","imgClose","seg","viewShot","closeShot","openRec","talk","talkClose","talkDel","morePlayers","mkf","intOpen","intClose","dealReply","dealRebid","dealRelease","winPick","hfPick","noticeLater","noticeGo","dealWithdraw","vfy","vfyDone"];
+const VIEW_ACTS=["openTeam","backTeams","openComp","backComps","profile","closeProfile","share","closeSheet","match","start","cancelSetup","tftype","follow","copyPhone","newsFor","openNews","openSeason","imgDay","imgTable","imgAwards","imgShare","imgSave","imgClose","seg","viewShot","closeShot","openRec","talk","talkClose","talkDel","morePlayers","mkf","intOpen","intClose","champPoster","dealImg","dealReply","dealRebid","dealRelease","winPick","hfPick","noticeLater","noticeGo","dealWithdraw","vfy","vfyDone"];
 function lockView(root){
   const mine=e=>e.closest(".dealzone")||e.dataset?.own;
   root.querySelectorAll("[data-act]").forEach(b=>{if(!VIEW_ACTS.includes(b.dataset.act))b.disabled=true});
@@ -950,6 +962,54 @@ async function imgAwards(id){const[cid,key]=id.split(":"),c=S.comps[cid],p=key==
     const [who,extra=""]=raw.split(" · ");fit(x,lead+who,px+175,y+346,316,30,600,"#eef6ff","center");if(extra)fit(x,extra,px+175,y+376,316,24,600,"#45e4e8","center");
     const sp=sponsorsFor(c,p,k).map(s=>s.name+(s.gift?" ("+s.gift+")":""));if(sp.length)fit(x,"Sponsored by "+sp.join(", "),px+175,y+407,316,22,600,"#96abc8","center")}));
   showImage(cv,key==="ballon"?`${c.name} Ballon dOr`:`${c.name} ${p.name} awards`)}
+const hex=c=>{c=String(c||"").trim();if(/^#[0-9a-f]{3}$/i.test(c))c="#"+[...c.slice(1)].map(d=>d+d).join("");return/^#[0-9a-f]{6}$/i.test(c)?c:"#b3122e"};
+const rgbOf=c=>[1,3,5].map(i=>parseInt(hex(c).slice(i,i+2),16));
+const rgba=(c,a)=>`rgba(${rgbOf(c).join(",")},${a})`;
+const shade=(c,k)=>`rgb(${rgbOf(c).map(v=>Math.max(0,Math.min(255,Math.round(k<0?v*(1+k):v+(255-v)*k)))).join(",")})`;
+function tile(x,p,img,px,py,w,h,names=true){x.save();x.beginPath();x.roundRect(px,py,w,h,14);x.clip();
+  if(img){const k=Math.max(w/img.width,h/img.height);x.drawImage(img,px+(w-img.width*k)/2,py+(h-img.height*k)/2,img.width*k,img.height*k)}
+  else{const c=kitColor(p),g=x.createLinearGradient(0,py,0,py+h);g.addColorStop(0,shade(c,.2));g.addColorStop(1,shade(c,-.5));x.fillStyle=g;x.fillRect(px,py,w,h);
+    x.fillStyle="rgba(255,255,255,.14)";x.beginPath();x.arc(px+w/2,py+h*.34,w*.2,0,7);x.fill();x.beginPath();x.ellipse(px+w/2,py+h*.98,w*.44,h*.42,0,Math.PI,0);x.fill();fit(x,code(p.n),px+w/2,py+h*.6,w-20,w*.32,800,"#fff","center")}
+  if(names){const g2=x.createLinearGradient(0,py+h*.72,0,py+h);g2.addColorStop(0,"rgba(0,0,0,0)");g2.addColorStop(1,"rgba(0,0,0,.82)");x.fillStyle=g2;x.fillRect(px,py+h*.72,w,h*.28);fit(x,p.n.toUpperCase(),px+w/2,py+h-10,w-14,Math.max(16,w*.1),800,"#fff","center")}
+  x.restore();x.strokeStyle="rgba(255,255,255,.35)";x.lineWidth=3;x.beginPath();x.roundRect(px,py,w,h,14);x.stroke()}
+async function dealCanvas(m){const W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d"),A=S.teams[m.a],Bt=S.teams[m.b];
+  try{await Promise.all([document.fonts.load(FONT(800,60)),document.fonts.load(FONT(600,30))])}catch(e){}
+  let g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#0a2a63");g.addColorStop(1,"#05363c");x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle="rgba(60,230,150,.16)";for(let i=0;i<4;i++){const px=W-360+i*70,py=300+i*16;x.beginPath();x.moveTo(px,py);x.lineTo(px+80,py+250);x.lineTo(px,py+500);x.lineTo(px+60,py+500);x.lineTo(px+140,py+250);x.lineTo(px+60,py);x.closePath();x.fill()}
+  const [ca,cb]=await Promise.all([loadImg(A?.logo),loadImg(Bt?.logo)]),imgs=await Promise.all(m.players.map(p=>loadImg(photoOf(p.k))));
+  crest(x,Bt||{name:m.bName,color:"#2b6cd9"},cb,60,50,170);fit(x,"DONE DEAL",260,175,760,150,800,"#fff");
+  const T={transfer:"Transfer",loan:"Loan",swap:"Swap",free:"Free agent signing"}[m.type];fit(x,T.toUpperCase()+" · "+m.date,262,222,760,34,600,"#7fe3ff");
+  const sw=m.type==="swap",tw=sw?470:600,th=sw?560:630,y0=290;m.players.forEach((p,i)=>{const px=sw?(i?W/2+20:W/2-20-tw):(W-tw)/2;tile(x,findPlayer(p.k)||{n:p.n,club:"",nat:p.nat},imgs[i],px,y0,tw,th,sw)});
+  if(sw)fit(x,"⇄",W/2,y0+th/2+30,80,80,800,"#fff","center");
+  const ry=y0+th+40;crest(x,A||{name:m.aName,color:"#2b6cd9"},ca,W/2-250,ry,130);fit(x,"»»",W/2,ry+88,120,80,800,"#3ce696","center");crest(x,Bt||{name:m.bName,color:"#2b6cd9"},cb,W/2+120,ry,130);
+  fit(x,m.aName,W/2-185,ry+168,300,30,600,"#cfe3ff","center");fit(x,m.bName,W/2+185,ry+168,300,30,600,"#cfe3ff","center");
+  fit(x,(sw?m.players.map(p=>p.n).join("  ⇄  "):m.players[0].n).toUpperCase(),W/2,H-95,1000,sw?58:86,800,"#fff","center");
+  if(m.v===2)fit(x,sw?"₦500 EACH CLUB":money(m.fee).toUpperCase(),W/2,H-42,1000,40,600,"#ffc53d","center");return cv}
+const CP_KIND={league:["League champions","champion"],cup:["League cup winners","leaguecup"],champ:["Champions","tournament"],super:["Super cup winners","supercup"]};
+async function champCanvas(c,tid,kind){const t=S.teams[tid],[label,tk]=CP_KIND[kind]||CP_KIND.champ,W=1200,H=1360,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
+  try{await Promise.all([document.fonts.load(FONT(800,60)),document.fonts.load(FONT(600,30))])}catch(e){}
+  const col=hex(t.color);let sd=[...tid].reduce((a,ch)=>(a*31+ch.charCodeAt(0))>>>0,7);const rnd=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;
+  let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,shade(col,-.8));g.addColorStop(.55,shade(col,-.58));g.addColorStop(1,"#050505");x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(let i=0;i<7;i++){const cx=rnd()*W,cy=rnd()*H,r=250+rnd()*350;g=x.createRadialGradient(cx,cy,10,cx,cy,r);g.addColorStop(0,rgba(shade(col,.1),.24));g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,W,H)}
+  [150,W/2,W-150].forEach(cx=>{g=x.createRadialGradient(cx,0,5,cx,0,330);g.addColorStop(0,"rgba(255,255,255,.5)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,W,360)});
+  for(let i=0;i<220;i++){x.fillStyle=rgba(shade(col,.45),.15+rnd()*.7);x.beginPath();x.arc(rnd()*W,rnd()*H,.8+rnd()*2.8,0,7);x.fill()}
+  const sq=t.squad.filter(p=>!p.loan).sort((a,b)=>"FMDG".indexOf(a.pos)-"FMDG".indexOf(b.pos)).slice(0,23),[crestImg,trophy]=await Promise.all([loadImg(t.logo),loadImg(ART[tk])]),imgs=await Promise.all(sq.map(p=>loadImg(photoOf(pkey(p)))));
+  const N=sq.length;let rows=[];if(N){let r=N<=3?1:N<=8?2:N<=14?3:N<=20?4:5,a=Math.floor((N-r*(r-1)/2)/r);while(a<1&&r>1){r--;a=Math.floor((N-r*(r-1)/2)/r)}rows=Array.from({length:r},(_,i)=>a+i);let rem=N-rows.reduce((q,v)=>q+v,0);for(let i=r-1;rem>0;i=(i-1+r)%r,rem--)rows[i]++}
+  if(N){const m=Math.max(...rows),tw=Math.min(260,Math.floor(W*.97/(m*.94))),th=Math.round(tw*1.12),top=350,avail=H-85-top,step=rows.length>1?Math.min(th*.86,(avail-th)/(rows.length-1)):0,y0=top+Math.max(0,(avail-(th+step*(rows.length-1)))/2);let i=0;
+    rows.forEach((n,ri)=>{const sx=tw*.94,x0=(W-((n-1)*sx+tw))/2;for(let j=0;j<n;j++,i++)tile(x,sq[i],imgs[i],x0+j*sx,y0+ri*step,tw,th)})}
+  const bar=x.createLinearGradient(0,0,0,370);bar.addColorStop(0,"rgba(0,0,0,.55)");bar.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=bar;x.fillRect(0,0,W,370);
+  x.fillStyle="#ffc53d";x.beginPath();x.moveTo(64,112);x.lineTo(72,58);x.lineTo(100,88);x.lineTo(124,46);x.lineTo(148,88);x.lineTo(176,58);x.lineTo(184,112);x.closePath();x.fill();
+  const nm=t.name.toUpperCase(),words=nm.split(" "),two=nm.length>13&&words.length>1,cut=two?Math.ceil(words.length/2):0,lines=two?[words.slice(0,cut).join(" "),words.slice(cut).join(" ")]:[nm];
+  x.shadowColor="rgba(0,0,0,.7)";x.shadowBlur=14;lines.forEach((ln,i)=>{let sz=two?104:150;x.fillStyle="#fff";x.textAlign="left";do{x.font=`italic 800 ${sz}px "Barlow Condensed","Arial Narrow",sans-serif`}while(x.measureText(ln).width>640&&--sz>40);x.fillText(ln,60,(two?200:230)+i*92)});x.shadowBlur=0;
+  fit(x,(label+" · "+c.name).toUpperCase(),60,325,680,34,800,"#ffc53d");
+  if(trophy)contain(x,trophy,730,40,200,260);crest(x,t,crestImg,960,40,190);
+  g=x.createRadialGradient(W/2,H/2,H*.28,W/2,H/2,H*.8);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.6)");x.fillStyle=g;x.fillRect(0,0,W,H);
+  g=x.createLinearGradient(0,H-80,0,H);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.85)");x.fillStyle=g;x.fillRect(0,H-80,W,80);
+  fit(x,"PES PRO LEAGUE",W/2,H-24,900,28,800,"rgba(255,255,255,.85)","center");return cv}
+const pcache={};
+async function fillPosters(){for(const el of document.querySelectorAll("[data-cposter]")){const[cid,tid,kind]=el.dataset.cposter.split(":"),c=S.comps[cid],t=S.teams[tid];if(!c||!t)continue;
+  const key=[cid,tid,kind,t.color,(t.logo||"").length,t.squad.map(pkey).join()].join("|");let u=pcache[key];if(!u){try{u=pcache[key]=(await champCanvas(c,tid,kind)).toDataURL("image/jpeg",.82)}catch(e){continue}}
+  if(el.isConnected)el.innerHTML=`<img src="${u}" alt="${esc(t.name)} ${CP_KIND[kind][0]} poster" data-act="champPoster" data-id="${cid}:${tid}:${kind}"><small>${CP_KIND[kind][0]}: tap to save or share</small>`}}
 let shot=null;
 function showImage(cv,name){cv.toBlob(blob=>{if(!blob)return toast("The image couldn't be made");const filename=(name.replace(/[^\p{L}\p{N}]+/gu," ").trim()||"PES Pro League")+".jpg";
   if(shot)URL.revokeObjectURL(shot.url);shot={blob,filename,url:URL.createObjectURL(blob)};let d=$("#imgdlg");
@@ -1012,7 +1072,8 @@ ${ask?`<label>Your reply<textarea id="rp-${o.id}" maxlength="300" rows="2" place
 ${(inbox||(org&&fa))&&o.status==="countered"?`<p><small>Waiting for ${esc(o.fn||"the buying club")} to send a new bid.</small></p>`:""}
 ${mine&&o.status==="countered"?`${o.type!=="swap"?`<label>Your new bid (₦${rg[0]} to ₦${rg[1].toLocaleString()})<input type="number" id="rb-${o.id}" step="50" inputmode="numeric" value="${o.ctr||o.amt||""}"></label>`:""}<label>Message (optional)<textarea id="rbm-${o.id}" maxlength="300" rows="2"></textarea></label><div class="row"><button class="btn primary" data-act="dealRebid" data-id="${o.id}">Send new bid</button><button class="btn" data-act="dealWithdraw" data-id="${o.id}">Withdraw</button></div>`:""}
 ${mine&&o.status==="open"?`<div class="row"><button class="btn" data-act="dealWithdraw" data-id="${o.id}">Withdraw</button></div>`:""}
-${mine&&o.status==="accepted"&&o.type!=="swap"?`<div class="rel"><p><b>Deal agreed.</b> ${o.rk?`You will release <b>${esc(o.rn)}</b>. They become a free agent when the deal completes.`:full?`Your squad is full (${BT.squad.length} of ${SQUAD_MAX}). Choose the player you will release for the new signing.`:`You can choose a player to release so the new signing fits in.`}</p><label>Player to release<select id="rl-${o.id}"><option value="">${full?"Choose a player":"Nobody"}</option>${(BT?.squad||[]).filter(p=>!p.loan).map(p=>`<option value="${esc(pkey(p))}" ${o.rk===pkey(p)?"selected":""}>${esc(p.n)}</option>`).join("")}</select></label><div class="row"><button class="btn primary" data-act="dealRelease" data-id="${o.id}">Confirm</button></div></div>`:""}
+${mine&&o.status==="accepted"&&o.type!=="swap"?`<div class="rel"><p><b>Deal agreed.</b> ${o.rk?`You will release <b>${esc(o.rn)}</b>. They become a free agent when the deal completes.`:full?`Your squad is full (${BT.squad.length} of ${SQUAD_MAX}). Choose the player you will release for the new signing.`:`You can choose a player to release so the new signing fits in.`}</p><label>Player to release<select id="rl-${o.id}"><option value="">${full?"Choose a player":"Nobody"}</option>${(BT?.squad||[]).filter(p=>!p.loan).map(p=>`<option value="${esc(pkey(p))}" ${o.rk===pkey(p)?"selected":""}>${esc(p.n)}</option>`).join("")}</select></label><div class="row"><button class="btn primary" data-act="dealRelease" data-id="${o.id}">Confirm</button><button class="btn danger" data-act="dealWithdraw" data-id="${o.id}" data-confirm="Tap again to withdraw from this deal">Withdraw from this deal</button></div></div>`:""}
+${mine&&o.status==="accepted"&&o.type==="swap"?`<div class="rel"><p><b>Deal agreed.</b> The organiser will register the swap. Changed your mind?</p><div class="row"><button class="btn danger" data-act="dealWithdraw" data-id="${o.id}" data-confirm="Tap again to withdraw from this deal">Withdraw from this deal</button></div></div>`:""}
 ${(inbox||(org&&o.status==="accepted"))&&o.status==="accepted"&&o.rk?`<p><small>${esc(o.fn||"The buying club")} will release ${esc(o.rn)}.</small></p>`:""}
 ${o.status==="done"?`<p class="donenote"><b>Done deal.</b> ${mv?.status==="done"?"Completed. The players have moved.":"Registered. It completes when the payment is confirmed."}${o.rk?" "+esc(o.rn)+" is released and becomes a free agent.":""}</p>`:""}
 ${org&&o.status==="accepted"?(full&&!o.rk?`<p class="warn">Waiting for ${esc(o.fn||"the buying club")} to choose a player to release. Their squad is full.</p>`:`<div class="row"><button class="btn primary" data-act="dealRecord" data-id="${o.id}">Fill in this deal below</button></div>`):""}</li>`}
@@ -1110,6 +1171,8 @@ const acts={
   dedAdd:id=>{const c=S.comps[id];if(!c)return;const t=$("#ded-t")?.value,pts=Math.round(+$("#ded-p")?.value),why=($("#ded-w")?.value||"").trim().slice(0,80);if(!t||!(pts>=1&&pts<=30))return toast("Enter points from 1 to 30");
     (c.ded??=[]).push({id:uid(),t,pts,why:why||"Rule breach",scope:$("#ded-s")?.value==="cup"?"cup":"league",at:Date.now()});persist(c.id);render();toast(pts+" points deducted")},
   dedDel:x=>{const[cid,did]=x.split(":"),c=S.comps[cid];if(!c)return;c.ded=(c.ded||[]).filter(d=>d.id!==did);persist(cid);render()},
+  champPoster:id=>{const[cid,tid,k]=id.split(":"),c=S.comps[cid],t=S.teams[tid];if(c&&t)champCanvas(c,tid,k).then(cv=>showImage(cv,`${c.name} ${CP_KIND[k][0]} ${t.name}`))},
+  dealImg:id=>{const m=S.moves.find(q=>q.id===id);if(m)dealCanvas(m).then(cv=>showImage(cv,"Done deal "+m.players.map(p=>p.n).join(" and ")))},
   winPick:d=>{winSel=d;render()},hfPick:k=>{hf=k;render()},
   tftype:k=>{tf={type:k,from:"",to:null,p:"",p2:"",fee:"",ok:false,rel:"",offer:""};render()},endLoan,undoMove,
   addCup:()=>{const c=S.comps[openComp];if(!makeCup(c,c.lc?.groups.length))return toast("A league cup needs at least 4 teams");persist(c.id);render()},
@@ -1160,7 +1223,7 @@ const acts={
   dealRebid:id=>{const o=offers.find(q=>q.id===id);if(!o)return;const rg=RULES[o.type]||[0,0],amt=o.type==="swap"?0:Math.round(+($("#rb-"+id)?.value||0));
     if(o.type!=="swap"&&!(amt>=rg[0]&&amt<=rg[1]))return toast("Enter a bid of ₦"+rg[0]+" to ₦"+rg[1].toLocaleString());
     deals.rebid(o,amt,($("#rbm-"+id)?.value||"").trim().slice(0,300)).then(()=>{mail(o.to,"New bid for "+o.pn,`${o.fn} sent a new bid for ${o.pn}${amt?": "+money(amt):""}.`);toast("New bid sent")},()=>toast("The bid wasn't sent. Try again."))},
-  dealWithdraw:id=>{const o=offers.find(q=>q.id===id);if(o)deals.respond(o,"withdrawn").then(()=>toast("Offer withdrawn"),()=>toast("That didn't work. Try again."))},
+  dealWithdraw:id=>{const o=offers.find(q=>q.id===id);if(o)deals.respond(o,"withdrawn").then(()=>{mail(o.to,"Offer withdrawn: "+o.pn,`${o.fn} withdrew from the deal for ${o.pn}.`);toast("You withdrew. The player will not be registered.")},()=>toast("That didn't work. Try again."))},
   dealRecord:id=>{const o=offers.find(q=>q.id===id);if(!o)return;tf={rel:o.rk||"",offer:o.id,type:o.type,from:o.to,to:o.from,p:o.type==="free"?plabel(findPlayer(o.pk)||{}):o.pk,p2:o.sk||"",fee:o.amt?String(o.amt):"",ok:false};render();toast("Deal filled in below. Check it, then record it.");setTimeout(()=>document.querySelector("[data-form=move]")?.scrollIntoView(),100)},
   release:k=>{const t=S.teams[openTeam];if(t.squad.some(p=>p.loan&&pkey(p)===k))return toast("This player is on loan. End the loan on the Transfers tab.");t.squad=t.squad.filter(p=>pkey(p)!==k);persist(openTeam);render()},
   reg:i=>{const tid=view==="teams"?openTeam:target;if(!tid)return toast("Create a team first");addToSquad(tid,shown[+i]);if(view==="teams"){const y=scrollY;render();scrollTo(0,y)}else drawResults()},

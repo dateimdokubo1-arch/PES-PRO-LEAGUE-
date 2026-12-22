@@ -502,6 +502,9 @@ function fxGroups(c){const g=[],add=(comp,key,label,ms,r)=>{ms=ms.filter(m=>m.h&
 function fxRow(c,m,comp){const res=m.res,h=S.teams[m.h],a=S.teams[m.a];
   const sc=res?`${res.hs} – ${res.as}${res.abs?"<small>walkover</small>":""}${m.ko&&res.hs===res.as?`<small>${res.hp}–${res.ap} pens</small>`:""}`:"v";
   return`<button class="match fx" data-act="fxMatch" data-id="${comp}:${m.id}"><span class="side h">${esc(h.name)} ${badge(h,"sm")}</span><span class="score ${res?"":"pending"}">${sc}</span><span class="side">${badge(a,"sm")} ${esc(a.name)}</span><span class="cname">${COMP_NAME[comp]}</span></button>`}
+function todayPanel(c){const gs=fxGroups(c).filter(g=>g.d),t=today();let sel=gs.filter(g=>g.d===t),title="Today's fixtures";
+  if(!sel.length){const nx=gs.filter(g=>g.d>t).sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0)[0];if(!nx)return"";sel=gs.filter(g=>g.d===nx.d);title="Next fixtures"}
+  return`<section class="panel todayfx"><h2>${title} <small>${dayName(sel[0].d)}</small></h2>${sel.map(g=>`<div class="day-head fxh"><h3>${COMP_NAME[g.comp]} · ${g.label}</h3></div>${g.ms.map(m=>fxRow(c,m,g.comp)).join("")}`).join("")}</section>`}
 function fixturesAll(c){const gs=fxGroups(c);if(!gs.length)return`<h2>Fixtures</h2><p class="empty-note">No fixtures yet.</p>`;
   const played=gs.reduce((n,g)=>n+g.ms.filter(m=>m.res).length,0),total=gs.reduce((n,g)=>n+g.ms.length,0);
   return`<h2>Fixtures</h2><p class="count">${played} of ${total} matches played. Every competition this season, in date order. ${ro?"":"Tap a match to enter its score. "}Tap a played match to see its full details.</p>`+gs.map(g=>`<div class="day-head fxh"><h3>${COMP_NAME[g.comp]} · ${g.label} <small>${g.d?dayName(g.d):"No date yet"}</small></h3></div>${dayFold(c,"fx"+g.comp+g.key,g.ms,g.ms.map(m=>fxRow(c,m,g.comp)).join(""))}`).join("")}
@@ -513,6 +516,7 @@ function compPage(c){const br=bracket(c),isL=c.format==="league";let champ=isL?n
   const banner=(id,label)=>id&&S.teams[id]?`<div class="champ">${badge(S.teams[id],"lg")}<span><small>${label}</small><b>${esc(S.teams[id].name)}</b></span></div>`:"";
   const rounds=br.map((r,i)=>`${dayHead(c,"k"+i,roundName(r.length))}${dayFold(c,"k"+i,r,r.map(m=>matchRow(c,m,m.res)).join(""))}`).join("");
   return`<button class="link" data-act="backComps">← Home</button><div class="title-row"><h1>${esc(c.name)}</h1><button class="btn" data-act="share">Copy results for WhatsApp</button></div>
+${isL?todayPanel(c):""}
 ${ballonBanner(c)}${banner(swin,"Super cup winners")}${banner(champ,isL?"League champions":"Champions")}${isL?banner(br.champion,"League cup winners"):""}
 ${posterPanel(c,wins)}
 ${sponsorSection(c)}

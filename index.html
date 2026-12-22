@@ -390,7 +390,7 @@ function playedResults(c){const list=c.format==="knockout"?[]:[...c.matches,...(
 function roundName(n){return n===1?"Final":n===2?"Semi-finals":n===4?"Quarter-finals":"Round of "+n*2}
 
 /* views */
-let view="cups",openTeam=null,openComp=null,filter={q:"",pos:"",nat:"",club:""},picked=new Set(),setup=null,match=null,target="",seg="league";
+let view="cups",openTeam=null,openComp=null,filter={q:"",pos:"",nat:"",club:""},picked=new Set(),setup=null,match=null,target="",seg="";
 function render(){
   document.querySelectorAll("nav a").forEach(a=>a.setAttribute("aria-current",a.dataset.v===view?"page":"false"));
   const m=$("#main");
@@ -523,7 +523,7 @@ ${sponsorSection(c)}
 <p><a href="#awards">See the awards and trophies for this competition</a></p>
 ${seasonPanel(c)}
 ${dedPanel(c)}
-${isL?`<div class="chips tabs">${[["pre","Pre season"],["super","Super cup"],["league","League"],["cup","League cup"]].map(([k,l])=>`<button class="btn ${seg===k?"primary":""}" data-act="seg" data-id="${k}" aria-pressed="${seg===k}">${l}</button>`).join("")}</div>`+(seg==="cup"?cupSection(c,rounds)+(c.cup?statFold(c,"cup",partRecords(c,"cup")):""):seg==="pre"?preSection(c):seg==="super"?superSection(c)+(superMatch(c)?.res?statFold(c,"super",partRecords(c,"super")):""):`<h2>League</h2>`+tableHTML(c,c.teams,c.matches)+tableTools("main")+fixtures(c,c.matches)+statFold(c,"league",partRecords(c,"league"))):""}
+${isL?`<div class="chips tabs">${[["pre","Pre season"],["super","Super cup"],["league","League"],["cup","League cup"]].map(([k,l])=>`<button class="btn ${seg===k?"primary":""}" data-act="seg" data-id="${k}" aria-pressed="${seg===k}">${l}</button>`).join("")}</div>`+(seg==="cup"?cupSection(c,rounds)+(c.cup?statFold(c,"cup",partRecords(c,"cup")):""):seg==="pre"?preSection(c):seg==="super"?superSection(c)+(superMatch(c)?.res?statFold(c,"super",partRecords(c,"super")):""):seg==="league"?`<h2>League</h2>`+tableHTML(c,c.teams,c.matches)+tableTools("main")+fixtures(c,c.matches)+statFold(c,"league",partRecords(c,"league")):""):""}
 ${c.format==="groups"?c.groups.map((g,i)=>`<h2>Group ${"ABCD"[i]}</h2>${tableHTML(c,g,c.matches.filter(m=>m.group===i))}${tableTools("group:"+i)}<details ${c.ko?"":"open"}><summary>Group ${"ABCD"[i]} fixtures</summary>${fixtures(c,c.matches.filter(m=>m.group===i))}</details>`).join("")+(c.ko?(stale?`<p class="warn">Group results changed after the knockout draw. <button class="btn" data-act="startKo">Redraw knockout</button></p>`:""):`<p><button class="btn primary" data-act="startKo" ${done?"":"disabled"}>Start knockout</button> <small>Top 2 in each group go through once every group match has a score.</small></p>`):""}
 ${isL?"":rounds}
 ${isL?"":statFold(c,"all",partRecords(c,"all"))}
@@ -1210,7 +1210,7 @@ ${ro?"":`<p><button class="btn" data-act="addSection">Add a new section</button>
 /* events */
 const acts={
   autoDates,clearDates:()=>{const c=S.comps[openComp];c.dates=preDates(c);persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Match dates cleared")},
-  newsFor:id=>{newsFor=id;render()},openNews:id=>{newsFor=id;location.hash="news"},openSeason:id=>{seg="league";view="cups";openComp=id;history.replaceState(null,"","#cups");render();scrollTo(0,0)},
+  newsFor:id=>{newsFor=id;render()},openNews:id=>{newsFor=id;location.hash="news"},openSeason:id=>{seg="";view="cups";openComp=id;history.replaceState(null,"","#cups");render();scrollTo(0,0)},
   delNews:id=>{delete S.news[id];persist(id);render()},
   imgDay,imgTable,imgAwards,imgShare,imgSave,imgClose:()=>$("#imgdlg").close(),closeShot:()=>$("#shotdlg").close(),
   saveAbout:()=>{const v=$("#aboutbox").value.trim().slice(0,1000);if(!v)return toast("Write a description first");S.about=v;persist("moves");render();toast("Description saved")},
@@ -1257,8 +1257,8 @@ const acts={
   addPre:()=>{const c=S.comps[openComp],h=$("#pre-h").value,a=$("#pre-a").value;if(!h||!a||h===a)return toast("Choose two different teams");const last=nextPreDay(c)-1,busy=(c.pre||[]).some(m=>m.r===last&&[m.h,m.a].some(t=>t===h||t===a));(c.pre??=[]).push({id:"p_"+uid(),r:last<0?0:busy?last+1:last,h,a});persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Game added")},
   drawPre:()=>{const c=S.comps[openComp];(c.pre??=[]).push(...preDraw(shuffle(c.teams),+$("#pre-n").value,nextPreDay(c)));persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Pre-season games drawn")},
   delPre:id=>{const c=S.comps[openComp];dropShots(c,[id]);delete c.res[id];c.pre=c.pre.filter(m=>m.id!==id);persist(c.id);const y=scrollY;render();scrollTo(0,y)},
-  seg:k=>{const y=scrollY;seg=k;render();scrollTo(0,y)},
-  openComp:id=>{seg="league";openComp=id;render();scrollTo(0,0)},backComps:()=>{openComp=null;render()},
+  seg:k=>{const y=scrollY;seg=seg===k?"":k;render();scrollTo(0,y)},
+  openComp:id=>{seg="";openComp=id;render();scrollTo(0,0)},backComps:()=>{openComp=null;render()},
   noLogo:()=>{S.teams[openTeam].logo=null;persist(openTeam);render()},
   delTeam:id=>{if(deals?.owner&&emailOf(id))deals.setOwner(id,"",owners);if(Object.values(S.comps).some(c=>c.sc&&(c.sc.h===id||c.sc.a===id))||S.moves.some(m=>m.status==="pending"&&(m.a===id||m.b===id)))return toast("This team is in a super cup or an unpaid deal");if(Object.values(S.teams).some(t=>t.squad.some(p=>p.loan&&(t.id===id||p.loan.from===id))))return toast("End this team's loans first");if(Object.values(S.comps).some(c=>c.teams.includes(id)||c.pre?.some(m=>m.h===id||m.a===id)))return toast("This team is in a league or tournament. Delete that first.");delete S.teams[id];picked.delete(id);delete S.phones[id];savePhones();persist(id);openTeam=null;render()},
   delComp:id=>{dropShots(S.comps[id],Object.keys(S.comps[id].res));delete S.comps[id];persist(id);openComp=null;render()},

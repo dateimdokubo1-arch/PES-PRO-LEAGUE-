@@ -390,7 +390,7 @@ function playedResults(c){const list=c.format==="knockout"?[]:[...c.matches,...(
 function roundName(n){return n===1?"Final":n===2?"Semi-finals":n===4?"Quarter-finals":"Round of "+n*2}
 
 /* views */
-let view="cups",openTeam=null,openComp=null,filter={q:"",pos:"",nat:"",club:""},picked=new Set(),setup=null,match=null,target="",seg="fix";
+let view="cups",openTeam=null,openComp=null,filter={q:"",pos:"",nat:"",club:""},picked=new Set(),setup=null,match=null,target="",seg="league";
 function render(){
   document.querySelectorAll("nav a").forEach(a=>a.setAttribute("aria-current",a.dataset.v===view?"page":"false"));
   const m=$("#main");
@@ -515,7 +515,7 @@ function compPage(c){const br=bracket(c),isL=c.format==="league";let champ=isL?n
   const swin=superMatch(c)?.res?((r=>r.hs>r.as||(r.hs===r.as&&r.hp>r.ap)?c.sc.h:c.sc.a)(superMatch(c).res)):null,wins=[[swin,"super"],[champ,isL?"league":"champ"],[isL?br.champion:null,"cup"]].filter(([i])=>i&&S.teams[i]);
   const banner=(id,label)=>id&&S.teams[id]?`<div class="champ">${badge(S.teams[id],"lg")}<span><small>${label}</small><b>${esc(S.teams[id].name)}</b></span></div>`:"";
   const rounds=br.map((r,i)=>`${dayHead(c,"k"+i,roundName(r.length))}${dayFold(c,"k"+i,r,r.map(m=>matchRow(c,m,m.res)).join(""))}`).join("");
-  return`<button class="link" data-act="backComps">← Home</button><div class="title-row"><h1>${esc(c.name)}</h1><button class="btn" data-act="share">Copy results for WhatsApp</button></div>
+  return`<button class="link" data-act="backComps">← Home</button><div class="title-row"><h1>${esc(c.name)}</h1><button class="btn" data-act="share">Share results as image</button></div>
 ${isL?todayPanel(c):""}
 ${ballonBanner(c)}${banner(swin,"Super cup winners")}${banner(champ,isL?"League champions":"Champions")}${isL?banner(br.champion,"League cup winners"):""}
 ${posterPanel(c,wins)}
@@ -523,7 +523,7 @@ ${sponsorSection(c)}
 <p><a href="#awards">See the awards and trophies for this competition</a></p>
 ${seasonPanel(c)}
 ${dedPanel(c)}
-${isL?`<div class="chips tabs">${[["fix","Fixtures"],["pre","Pre season"],["super","Super cup"],["league","League"],["cup","League cup"]].map(([k,l])=>`<button class="btn ${seg===k?"primary":""}" data-act="seg" data-id="${k}" aria-pressed="${seg===k}">${l}</button>`).join("")}</div>`+(seg==="cup"?cupSection(c,rounds)+(c.cup?statFold(c,"cup",partRecords(c,"cup")):""):seg==="pre"?preSection(c):seg==="super"?superSection(c)+(superMatch(c)?.res?statFold(c,"super",partRecords(c,"super")):""):seg==="league"?`<h2>League</h2>`+tableHTML(c,c.teams,c.matches)+tableTools("main")+fixtures(c,c.matches)+statFold(c,"league",partRecords(c,"league")):fixturesAll(c)):""}
+${isL?`<div class="chips tabs">${[["pre","Pre season"],["super","Super cup"],["league","League"],["cup","League cup"]].map(([k,l])=>`<button class="btn ${seg===k?"primary":""}" data-act="seg" data-id="${k}" aria-pressed="${seg===k}">${l}</button>`).join("")}</div>`+(seg==="cup"?cupSection(c,rounds)+(c.cup?statFold(c,"cup",partRecords(c,"cup")):""):seg==="pre"?preSection(c):seg==="super"?superSection(c)+(superMatch(c)?.res?statFold(c,"super",partRecords(c,"super")):""):`<h2>League</h2>`+tableHTML(c,c.teams,c.matches)+tableTools("main")+fixtures(c,c.matches)+statFold(c,"league",partRecords(c,"league"))):""}
 ${c.format==="groups"?c.groups.map((g,i)=>`<h2>Group ${"ABCD"[i]}</h2>${tableHTML(c,g,c.matches.filter(m=>m.group===i))}${tableTools("group:"+i)}<details ${c.ko?"":"open"}><summary>Group ${"ABCD"[i]} fixtures</summary>${fixtures(c,c.matches.filter(m=>m.group===i))}</details>`).join("")+(c.ko?(stale?`<p class="warn">Group results changed after the knockout draw. <button class="btn" data-act="startKo">Redraw knockout</button></p>`:""):`<p><button class="btn primary" data-act="startKo" ${done?"":"disabled"}>Start knockout</button> <small>Top 2 in each group go through once every group match has a score.</small></p>`):""}
 ${isL?"":rounds}
 ${isL?"":statFold(c,"all",partRecords(c,"all"))}
@@ -981,6 +981,14 @@ async function poster(title,sub,height,draw){try{await Promise.all([document.fon
   x.save();x.translate(0,top);await draw(x,W);x.restore();
   fit(x,window.HOSTED?location.host+location.pathname.replace(/\/(index\.html)?$/,""):"PES Pro League",W/2,H-34,1000,26,600,"#96abc8","center");return cv}
 const box=(x,px,py,w,h,color)=>{x.fillStyle=color;x.beginPath();x.roundRect?x.roundRect(px,py,w,h,10):x.rect(px,py,w,h);x.fill()};
+async function imgResults(){const c=S.comps[openComp],ps=parts(c).filter(p=>p.ms.length);if(!ps.length)return toast("No results to share yet");
+  const ids=[...new Set(ps.flatMap(p=>p.ms.flatMap(m=>[m.h,m.a])).filter(Boolean))],imgs=await crests(ids),items=ps.flatMap(p=>[{head:p.name.toUpperCase()},...p.ms.map(m=>({...m,res:m.res||resOf(c,m)}))]);
+  const cv=await poster(c.name,"Results",items.reduce((h,m)=>h+(m.head?58:112),0),x=>{let at=0;items.forEach(m=>{if(m.head){fit(x,m.head,40,at+44,600,34,800,"#45e4e8");at+=58;return}const y=at,r=m.res;at+=112;box(x,30,y+8,1020,96,"rgba(255,255,255,.08)");
+    fit(x,nameOf(m.h),355,y+68,300,38,600,"#eef6ff","right");crest(x,S.teams[m.h],imgs[m.h],375,y+22,68);
+    box(x,465,y+24,150,64,"#07213f");fit(x,`${r.hs} – ${r.as}`,540,y+70,140,44,800,"#ffc53d","center");
+    if(m.ko&&r.hs===r.as)fit(x,`${r.hp}–${r.ap} pens`,540,y+103,150,20,600,"#96abc8","center");
+    crest(x,S.teams[m.a],imgs[m.a],637,y+22,68);fit(x,nameOf(m.a),725,y+68,300,38)})});
+  showImage(cv,c.name+" results")}
 async function imgDay(k){const c=S.comps[view==="news"?newsFor:openComp],ms=dayMatches(c,k);if(!ms.length)return toast("The teams for these matches aren't decided yet");
   const imgs=await crests(ms.flatMap(m=>[m.h,m.a]).filter(Boolean)),d=c.dates?.[k],done=ms.every(m=>resOf(c,m));
   const grouped=k[0]==="g"||(c.format==="groups"&&k[0]==="r"),items=grouped?[0,1,2,3].flatMap(i=>{const g=ms.filter(m=>m.group===i);return g.length?[{head:"GROUP "+"ABCD"[i]},...g]:[]}):ms;
@@ -1202,7 +1210,7 @@ ${ro?"":`<p><button class="btn" data-act="addSection">Add a new section</button>
 /* events */
 const acts={
   autoDates,clearDates:()=>{const c=S.comps[openComp];c.dates=preDates(c);persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Match dates cleared")},
-  newsFor:id=>{newsFor=id;render()},openNews:id=>{newsFor=id;location.hash="news"},openSeason:id=>{seg="fix";view="cups";openComp=id;history.replaceState(null,"","#cups");render();scrollTo(0,0)},
+  newsFor:id=>{newsFor=id;render()},openNews:id=>{newsFor=id;location.hash="news"},openSeason:id=>{seg="league";view="cups";openComp=id;history.replaceState(null,"","#cups");render();scrollTo(0,0)},
   delNews:id=>{delete S.news[id];persist(id);render()},
   imgDay,imgTable,imgAwards,imgShare,imgSave,imgClose:()=>$("#imgdlg").close(),closeShot:()=>$("#shotdlg").close(),
   saveAbout:()=>{const v=$("#aboutbox").value.trim().slice(0,1000);if(!v)return toast("Write a description first");S.about=v;persist("moves");render();toast("Description saved")},
@@ -1250,7 +1258,7 @@ const acts={
   drawPre:()=>{const c=S.comps[openComp];(c.pre??=[]).push(...preDraw(shuffle(c.teams),+$("#pre-n").value,nextPreDay(c)));persist(c.id);const y=scrollY;render();scrollTo(0,y);toast("Pre-season games drawn")},
   delPre:id=>{const c=S.comps[openComp];dropShots(c,[id]);delete c.res[id];c.pre=c.pre.filter(m=>m.id!==id);persist(c.id);const y=scrollY;render();scrollTo(0,y)},
   seg:k=>{const y=scrollY;seg=k;render();scrollTo(0,y)},
-  openComp:id=>{seg="fix";openComp=id;render();scrollTo(0,0)},backComps:()=>{openComp=null;render()},
+  openComp:id=>{seg="league";openComp=id;render();scrollTo(0,0)},backComps:()=>{openComp=null;render()},
   noLogo:()=>{S.teams[openTeam].logo=null;persist(openTeam);render()},
   delTeam:id=>{if(deals?.owner&&emailOf(id))deals.setOwner(id,"",owners);if(Object.values(S.comps).some(c=>c.sc&&(c.sc.h===id||c.sc.a===id))||S.moves.some(m=>m.status==="pending"&&(m.a===id||m.b===id)))return toast("This team is in a super cup or an unpaid deal");if(Object.values(S.teams).some(t=>t.squad.some(p=>p.loan&&(t.id===id||p.loan.from===id))))return toast("End this team's loans first");if(Object.values(S.comps).some(c=>c.teams.includes(id)||c.pre?.some(m=>m.h===id||m.a===id)))return toast("This team is in a league or tournament. Delete that first.");delete S.teams[id];picked.delete(id);delete S.phones[id];savePhones();persist(id);openTeam=null;render()},
   delComp:id=>{dropShots(S.comps[id],Object.keys(S.comps[id].res));delete S.comps[id];persist(id);openComp=null;render()},
@@ -1280,7 +1288,7 @@ const acts={
   absent:k=>{const c=S.comps[openComp],mt=match;if(!mt)return;if(k==="b"&&mt.ko)return toast("A knockout match needs a winner, so both teams can't be absent here.");if(mt.res&&!confirm(k==="b"?"This replaces the existing result with 0 – 0 and no points. Continue?":"This replaces the existing result with a 3 – 0 walkover. Continue?"))return;dropShots(c,[mt.id]);c.res[mt.id]={hs:k==="a"?3:0,as:k==="h"?3:0,h:mt.h,a:mt.a,sc:[],rt:[],abs:k,at:Date.now()};persist(c.id);$("#sheet").close();render();toast(k==="b"?"Both teams marked absent. No points or goals.":nameOf(k==="h"?mt.h:mt.a)+" marked absent. "+nameOf(k==="h"?mt.a:mt.h)+" awarded 3 – 0.")},
   clearMatch:()=>{const c=S.comps[openComp];dropShots(c,[match.id]);delete c.res[match.id];persist(c.id);$("#sheet").close();render()},
   startKo:()=>{const c=S.comps[openComp];c.ko=groupQualifiers(c);Object.keys(c.res).forEach(k=>{if(k[0]==="k"&&/^k\d+_/.test(k))delete c.res[k]});persist(c.id);render()},
-  share:()=>{const t=shareText(S.comps[openComp]);navigator.clipboard.writeText(t).then(()=>toast("Copied. Paste it into WhatsApp."),()=>{$("#sharebox").value=t;$("#sharedlg").showModal();$("#sharebox").select()})},
+  share:()=>imgResults(),
   sample:()=>{const names=["Lagos Lions","Abuja Eagles","Enugu Warriors","Kano Stars"];const by=p=>BASE.filter(x=>x.pos===p&&x.nat==="NGA");const pool=[...by("G"),...by("D"),...by("M"),...by("F")];
     const ids=names.map((n,i)=>newTeam(n,"custom",pool.filter((_,j)=>j%4===i)));openComp=createComp("Sample league","league",1,ids);render()}
 };
